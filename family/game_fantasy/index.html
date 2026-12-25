@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>브란델 연대기</title>
+<meta name="claude:search" content="중세 판타지 세계를 배경으로 한 2D 횡스크롤 액션 RPG 게임입니다. 전사, 마법사, 궁수 중 하나를 골라 사냥, 퀘스트, 장비 수집, 상점 거래를 하고 녹슨 왕의 비밀을 밝힙니다. 여섯 장으로 이어지는 이야기와 보스 여섯, 2차 전직이 있습니다. 도트 그래픽이며 키보드와 휴대폰 터치로 조작합니다. 메이플스토리 같은 사이드뷰 사냥 RPG, 웹 게임, 플랫폼 게임.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+:root{color-scheme:light;--red:#7a1830;--deep:#3d0f1e;--stone:#ece8e0;--stone2:#d3ccc2;--ink:#2a1820;--brass:#f2c230;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--deep)}
+body{word-break:keep-all;overflow-wrap:anywhere;color:var(--ink);font:15px/1.5 Galmuri14,Galmuri11,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit}
+button{color:var(--ink);min-height:40px;border:2px solid var(--deep);background:var(--stone);padding:4px 12px;cursor:pointer;box-shadow:inset 0 -3px var(--stone2);touch-action:manipulation}
+button:hover{background:#fff}button:active{box-shadow:inset 0 3px var(--stone2)}
+button:disabled{opacity:.45;cursor:default}button.go{background:var(--brass);box-shadow:inset 0 -3px #c48f16}button.go:hover{background:#ffd95a}
+:focus-visible{outline:3px solid #3a8fd0;outline-offset:1px}
+h1,h2,h3,p{margin:0}b,h1,h2,h3{font-family:Galmuri11,sans-serif;font-weight:700}
+img{image-rendering:pixelated;display:block}
+[hidden]{display:none!important}
+
+#app{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--deep)}
+/* 세로로 든 채 전체화면이 된 경우 화면을 직접 돌린다 */
+#app.rot{inset:auto;left:100%;top:0;width:100vh;height:100vw;height:100dvw;width:100dvh;transform:rotate(90deg);transform-origin:0 0;--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-left,0px)}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+
+#map{position:absolute;left:8px;top:4px;color:#fff;background:var(--deep);padding:0 8px;font:12px/20px Galmuri11}
+#track{position:absolute;right:8px;top:8px;width:min(230px,46%);background:#3d0f1ed0;color:#fff;padding:6px 10px;font-size:13px;line-height:1.45;border:0;box-shadow:none;text-align:left;min-height:0}
+#track b{display:block;color:var(--brass);font-size:13px}
+#toasts{position:absolute;left:8px;bottom:8px;width:min(340px,70%);display:flex;flex-direction:column;gap:3px;pointer-events:none}
+#toasts p{align-self:flex-start;background:#2a1820d8;color:#fff;padding:2px 8px;font-size:13px}#toasts .good{color:#ffe45a}#toasts .bad{color:#ffa79a}
+
+#hud{display:flex;gap:14px;align-items:center;background:var(--red);border-top:3px solid var(--brass);color:#fff;padding:8px max(12px,var(--sr)) calc(8px + var(--sb)) max(12px,var(--sl))}
+#who{white-space:nowrap}#who b{font-size:24px;line-height:1;color:var(--brass);display:block}#who span{font-size:13px}
+#bars{flex:1;max-width:420px;display:grid;gap:3px}
+.bar{position:relative;height:17px;background:var(--deep);overflow:hidden}.bar i{position:absolute;inset:0 auto 0 0;background:var(--c);box-shadow:inset 0 3px #ffffff40}.bar span{position:absolute;inset:0;text-align:center;font:12px/17px Galmuri11;text-shadow:1px 1px #2a1820,-1px 1px #2a1820,1px -1px #2a1820,-1px -1px #2a1820}
+.slots{display:flex;gap:4px}
+.slot{position:relative;width:44px;height:44px;min-height:0;padding:0;background:var(--stone);overflow:hidden;color:var(--ink)}
+.slot img{width:36px;height:36px;margin:2px auto 0}.slot u{position:absolute;left:0;top:0;background:var(--deep);color:#fff;font:11px/13px Galmuri11;padding:0 3px;text-decoration:none}.slot em{position:absolute;right:1px;bottom:0;font:bold 12px/13px Galmuri11;font-style:normal;color:#fff;text-shadow:1px 1px #2a1820,-1px 1px #2a1820,1px -1px #2a1820,-1px -1px #2a1820}
+.slot i{position:absolute;inset:auto 0 0 0;background:#2a1820b0}.slot.off img{filter:grayscale(1);opacity:.4}
+#menu{display:flex;gap:4px;margin-left:auto}#menu button{padding:2px 9px;min-height:44px;line-height:1.15;font-size:13px;position:relative}#menu small{display:block;font:11px Galmuri11;color:#7a6a70}#menu .dot::after{content:"";position:absolute;right:-4px;top:-4px;width:11px;height:11px;background:var(--brass);border:2px solid var(--deep)}
+
+/* 터치 조작 */
+#pad{display:none;touch-action:none}
+#pad button{touch-action:none}
+#dpad{display:grid;grid-template:repeat(3,48px)/repeat(3,52px);touch-action:none}
+#dpad button{padding:0;font-size:20px;border-radius:10px;background:#ece8e0c8}
+#acts{position:relative;width:236px;height:158px;touch-action:none}
+#acts>button{position:absolute;border-radius:50%;background:#ece8e0d0;padding:0;font-size:14px}
+#acts .slot{border-radius:12px;width:46px;height:46px}#acts .slot u{display:none}
+#acts .on,#dpad .on{background:var(--brass)}
+.touch #menu small,.touch #hud .slots{display:none}
+/* 세로로 들었을 때: 게임 화면 아래에 조작부 */
+.touch.port #hud{flex-wrap:wrap;gap:8px;order:2}.touch.port #bars{max-width:none}.touch.port #menu{margin:0;width:100%}.touch.port #menu button{flex:1;padding:2px}
+.touch.port #pad{display:flex;order:3;justify-content:space-between;align-items:center;padding:14px 12px calc(18px + var(--sb));background:var(--deep)}
+.touch.port #dpad{grid-template:repeat(3,46px)/repeat(3,43px)}.touch.port #acts{width:198px;height:178px}
+/* 가로로 들었을 때: 화면 전체가 게임, 조작부는 양 끝에 겹침 */
+.touch.land #stage{position:absolute;inset:0}
+.touch.land #hud{position:absolute;z-index:2;top:calc(4px + var(--st));right:calc(8px + var(--sr));left:calc(170px + var(--sl));padding:0;border:0;background:none;gap:8px;align-items:flex-start;pointer-events:none}
+.touch.land #hud>*{pointer-events:auto}
+.touch.land #who{display:none}.touch.land #bars{max-width:250px;gap:2px;background:var(--deep);padding:2px;pointer-events:none}.touch.land .bar{height:14px}.touch.land .bar span{line-height:14px}
+.touch.land #menu button{color:var(--ink);min-height:40px;padding:2px 8px;background:#ece8e0e0}
+.touch.land #map{left:calc(8px + var(--sl))}
+.touch.land #track{top:calc(50px + var(--st));right:calc(8px + var(--sr));width:190px;font-size:12px;padding:3px 8px}
+.touch.land #toasts{left:50%;transform:translateX(-50%);bottom:calc(6px + var(--sb));width:min(320px,calc(100% - 440px));align-items:center}.touch.land #toasts p{align-self:center;font-size:12px}
+.touch.land #pad{display:block}
+.touch.land #dpad{position:absolute;z-index:6;left:calc(12px + var(--sl));bottom:calc(10px + var(--sb))}
+.touch.land #acts{position:absolute;z-index:6;right:calc(10px + var(--sr));bottom:calc(10px + var(--sb))}
+
+/* 창 */
+#veil{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:calc(8px + var(--st)) calc(10px + var(--sr)) calc(8px + var(--sb)) calc(10px + var(--sl));background:#1b0d1470}
+.touch.land #veil{padding-left:calc(178px + var(--sl));padding-right:calc(250px + var(--sr));padding-top:calc(4px + var(--st));padding-bottom:calc(4px + var(--sb))}
+.touch.land.title #veil{padding-inline:calc(12px + var(--sl)) calc(12px + var(--sr))}
+.touch.land:has(#veil:not([hidden])) #hud,.touch.land:has(#veil:not([hidden])) #track,.title #hud,.title #pad,.title #map,.title #track{display:none!important}
+.win{display:flex;flex-direction:column;width:min(100%,var(--w,560px));max-height:100%;background:var(--stone);border:3px solid var(--deep);box-shadow:0 0 0 2px var(--brass),0 8px 0 2px #1b0d1466}
+.win>header{display:flex;align-items:center;gap:10px;background:var(--red);color:#fff;padding:4px 4px 4px 14px;flex:none}.win>header h2{flex:1;font-size:18px;line-height:1.2}.win>header button{min-width:44px;color:var(--ink)}
+.body{padding:12px 14px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;display:grid;gap:10px;align-content:start}
+#app.rot .body{touch-action:pan-x}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1 1 120px}.end{justify-content:flex-end}
+.line{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--stone2)}.line .grow{flex:1}.line img,.cell img{width:32px;height:32px;flex:none}.line small,.mute{font-size:13px;color:#6a5860;display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:4px}
+.cell{position:relative;min-height:46px;padding:0;display:grid;place-items:center;border-color:#9a8a8c;background:#f8f5ef}.cell.sel{border-color:var(--red);background:#ffe9a0}.cell em{position:absolute;right:2px;bottom:0;font:bold 12px Galmuri11;font-style:normal}.cell.r1{background:#cfe4fa}.cell.r2{background:#f3d2ee}.cell span{font-size:11px;color:#8a7a80;line-height:1.1}
+.det{background:#fff;border:2px solid var(--stone2);padding:8px 10px;display:grid;gap:4px}.up{color:#1f7a34}.down{color:#b3262e}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:2px 14px;background:#fff;padding:8px 10px}.stats div{display:flex;justify-content:space-between}
+.tabs{display:flex;gap:4px}.tabs [aria-pressed=true]{background:var(--brass)}
+.prog{height:8px;background:var(--stone2)}.prog i{display:block;height:100%;background:var(--red)}
+.talk{flex-wrap:nowrap;align-items:flex-start;min-height:88px}.talk img{width:108px;height:96px;flex:none;margin:-8px -14px 0 -20px}.talk b{color:var(--red)}.talk p{font-size:16px;line-height:1.6}.nar{color:#6a5860;text-align:center;padding:14px 4px}details p{padding:3px 0}summary{cursor:pointer;font-size:13px;color:var(--red);padding:4px 0}
+input[type=range]{width:100%;height:32px;accent-color:var(--red)}
+input[type=text],textarea{font-size:16px;width:100%;padding:8px;border:2px solid var(--deep);background:#fff;-webkit-user-select:text;user-select:text}
+kbd{font:12px Galmuri11;background:#fff;border:1px solid var(--deep);padding:1px 5px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 14px;font-size:14px}
+
+/* 타이틀 */
+#title{width:min(100%,820px);max-height:100%;display:flex;flex-direction:column;align-items:center;gap:16px;overflow-y:auto;padding:4px}
+#title h1{font-size:clamp(36px,8vw,72px);line-height:1.05;color:#fff;-webkit-text-stroke:8px var(--deep);paint-order:stroke fill;text-shadow:0 5px 0 var(--red);text-align:center}
+#title .sub{background:var(--red);color:#fff;padding:2px 14px}
+.title #veil{background:none}
+.saves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
+.save{display:grid;justify-items:center;align-content:end;gap:2px;padding:8px 6px 12px;min-height:150px;text-align:center;position:relative}.save .hero{width:108px;height:96px;object-fit:contain}.save.sel{background:#ffe9a0;border-color:var(--red)}.save small{font-size:13px;color:#6a5860}
+.short #title{gap:6px}.short #title h1{font-size:36px}.short .save{min-height:104px;padding:4px 6px 6px}.short .save .hero{height:64px;width:72px}
+@media(max-width:480px){.save small.d{display:none}}
+</style>
+</head>
+<body>
+<div id="app" class="title">
+  <div id="stage">
+    <canvas id="cv" aria-label="게임 화면"></canvas>
+    <div id="map"></div>
+    <button id="track" data-act="open" data-v="quest"></button>
+    <div id="toasts" role="status"></div>
+  </div>
+  <div id="hud">
+    <div id="who"><b id="lv"></b><span id="nm"></span></div>
+    <div id="bars"><div class="bar" style="--c:#e0323c"><i id="hpi"></i><span id="hpt"></span></div><div class="bar" style="--c:#3a78e0"><i id="mpi"></i><span id="mpt"></span></div><div class="bar" style="--c:#c9962a"><i id="xpi"></i><span id="xpt"></span></div></div>
+    <div class="slots" id="slots"></div>
+    <div id="menu"></div>
+  </div>
+  <div id="pad">
+    <div id="dpad"><i></i><button data-k="ArrowUp" aria-label="위, 대화, 포탈">▲</button><i></i><button data-k="ArrowLeft" aria-label="왼쪽">◀</button><i></i><button data-k="ArrowRight" aria-label="오른쪽">▶</button><i></i><button data-k="ArrowDown" aria-label="아래">▼</button><i></i></div>
+    <div id="acts"></div>
+  </div>
+  <div id="veil"></div>
+</div>
+<noscript>이 게임은 자바스크립트가 필요합니다.</noscript>
+<script src="data.js?v=2"></script>
+<script src="art.js?v=2"></script>
+<script src="audio.js?v=2"></script>
+<script src="game.js?v=2"></script>
+<script src="ui.js?v=2"></script>
+</body>
+</html>
