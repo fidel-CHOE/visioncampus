@@ -34,11 +34,12 @@ const SKILLS = {
 };
 const SKILL_MAX = 5;
 
-const SLOTS = { weapon: '무기', helm: '투구', armor: '갑옷', boots: '신발', ring: '반지' };
+const SLOTS = { weapon: '무기', helm: '투구', armor: '갑옷', boots: '신발', ring: '반지', charm: '문장' };
 const RARITY = [
   { name: '일반', color: '#4b4250', bonus: 0 },
   { name: '희귀', color: '#1f5fae', bonus: 1 },
   { name: '영웅', color: '#9c2f86', bonus: 2.2 },
+  { name: '전설', color: '#b8560a', bonus: 3.6 }, // 레이드에서만 나온다
 ];
 
 const ITEMS = {
@@ -48,6 +49,8 @@ const ITEMS = {
   mp2: { name: '진한 마나약', type: 'use', mp: 140, price: 55, desc: 'MP를 140 회복합니다.' },
   hp3: { name: '왕실 회복약', type: 'use', hp: 480, price: 130, desc: 'HP를 480 회복합니다.' },
   mp3: { name: '왕실 마나약', type: 'use', mp: 300, price: 130, desc: 'MP를 300 회복합니다.' },
+  hp4: { name: '별빛 회복약', type: 'use', hp: 1000, price: 300, desc: 'HP를 1000 회복합니다.' },
+  mp4: { name: '별빛 마나약', type: 'use', mp: 600, price: 280, desc: 'MP를 600 회복합니다.' },
   scroll: { name: '귀환 두루마리', type: 'use', price: 25, desc: '브란델 마을로 돌아갑니다.' },
   moss: { name: '마른 이끼', type: 'etc', price: 4, desc: '상점에 팔 수 있습니다.' },
   fang: { name: '박쥐 송곳니', type: 'etc', price: 14, desc: '상점에 팔 수 있습니다.' },
@@ -60,25 +63,34 @@ const ITEMS = {
   pelt: { name: '서리늑대 가죽', type: 'etc', price: 18, desc: '두껍고 따뜻한 가죽입니다.' },
   ice: { name: '녹지 않는 얼음', type: 'etc', price: 20, desc: '손에 쥐어도 녹지 않습니다.' },
   letter: { name: '왕비의 편지', type: 'etc', price: 20, desc: '녹이 슨 봉인이 찍힌 편지입니다.' },
+  shell: { name: '붉은 산호', type: 'etc', price: 40, desc: '게의 등딱지에서 자란 단단한 산호입니다.' },
+  log: { name: '항해 일지', type: 'etc', price: 42, desc: '삼백 년 동안 바다를 떠돈 배의 기록입니다.' },
+  dust: { name: '별가루', type: 'etc', price: 52, desc: '손에 쥐면 희미하게 노래합니다.' },
+  plate: { name: '탑지기의 강철', type: 'etc', price: 56, desc: '별빛을 머금은 쇳조각입니다.' },
   ember: { name: '잉걸불', type: 'etc', price: 24, desc: '꺼지지 않는 불씨입니다.' },
 };
 {
-  const LV = [1, 4, 8, 12, 16, 20], PRICE = [40, 180, 620, 1700, 3400, 7000];
+  const LV = [1, 4, 8, 12, 16, 20, 27, 33], PRICE = [40, 180, 620, 1700, 3400, 7000, 14000, 26000];
   const add = (slot, base, names, vals, extra = {}) => names.forEach((name, i) => {
     ITEMS[base + (i + 1)] = { name, type: 'equip', slot, lv: LV[i], tier: i + 1, price: Math.round(PRICE[i] * (slot === 'weapon' ? 1 : 0.6)), ...vals(i), ...extra };
   });
-  const atk = i => ({ atk: [8, 18, 32, 50, 72, 100][i] });
-  add('weapon', 'sword', ['낡은 장검', '수비대 장검', '강철 대검', '왕실 근위검', '서리 벼린 검', '새벽의 검'], atk, { cls: 'war' });
-  add('weapon', 'staff', ['떡갈나무 지팡이', '수정 지팡이', '별빛 지팡이', '대현자의 지팡이', '서리꽃 지팡이', '새벽의 지팡이'], atk, { cls: 'mag' });
-  add('weapon', 'bow', ['사냥꾼의 활', '물푸레 장궁', '강철심 활', '매의 눈', '서리뿔 활', '새벽의 활'], atk, { cls: 'arc' });
-  add('helm', 'helm', ['가죽 모자', '사슬 두건', '강철 투구', '근위대 투구', '설산 투구', '새벽의 관'], i => ({ def: [2, 5, 9, 14, 19, 26][i] }));
-  add('armor', 'armor', ['누비옷', '사슬 갑옷', '강철 흉갑', '근위대 갑옷', '설산 갑옷', '새벽의 갑옷'], i => ({ def: [4, 9, 16, 25, 35, 47][i], hp: [0, 15, 40, 80, 130, 200][i] }));
-  add('boots', 'boots', ['가죽 장화', '여행자 장화', '강철 장화', '근위대 장화', '설산 장화', '새벽의 장화'], i => ({ def: [1, 3, 6, 9, 12, 16][i], spd: [0, 4, 6, 10, 13, 18][i] }));
+  const atk = i => ({ atk: [8, 18, 32, 50, 72, 100, 134, 172][i] });
+  add('weapon', 'sword', ['낡은 장검', '수비대 장검', '강철 대검', '왕실 근위검', '서리 벼린 검', '새벽의 검', '심해의 검', '별을 벤 검'], atk, { cls: 'war' });
+  add('weapon', 'staff', ['떡갈나무 지팡이', '수정 지팡이', '별빛 지팡이', '대현자의 지팡이', '서리꽃 지팡이', '새벽의 지팡이', '심해의 지팡이', '별을 읽는 지팡이'], atk, { cls: 'mag' });
+  add('weapon', 'bow', ['사냥꾼의 활', '물푸레 장궁', '강철심 활', '매의 눈', '서리뿔 활', '새벽의 활', '심해의 활', '별을 쏘는 활'], atk, { cls: 'arc' });
+  add('helm', 'helm', ['가죽 모자', '사슬 두건', '강철 투구', '근위대 투구', '설산 투구', '새벽의 관', '심해의 투구', '별의 관'], i => ({ def: [2, 5, 9, 14, 19, 26, 34, 43][i] }));
+  add('armor', 'armor', ['누비옷', '사슬 갑옷', '강철 흉갑', '근위대 갑옷', '설산 갑옷', '새벽의 갑옷', '심해의 갑옷', '별의 갑옷'], i => ({ def: [4, 9, 16, 25, 35, 47, 61, 77][i], hp: [0, 15, 40, 80, 130, 200, 290, 400][i] }));
+  add('boots', 'boots', ['가죽 장화', '여행자 장화', '강철 장화', '근위대 장화', '설산 장화', '새벽의 장화', '심해의 장화', '별의 장화'], i => ({ def: [1, 3, 6, 9, 12, 16, 21, 27][i], spd: [0, 4, 6, 10, 13, 18, 21, 24][i] }));
   Object.assign(ITEMS, {
     ring1: { name: '구리 반지', type: 'equip', slot: 'ring', lv: 3, tier: 2, price: 160, all: 3, hp: 20 },
     ring2: { name: '묘지기의 반지', type: 'equip', slot: 'ring', lv: 9, tier: 3, price: 700, all: 6, hp: 50 },
     ring3: { name: '녹슨 왕의 인장', type: 'equip', slot: 'ring', lv: 18, tier: 4, price: 3000, all: 12, hp: 120, atk: 8 },
+    ring4: { name: '왕비의 반지', type: 'equip', slot: 'ring', lv: 28, tier: 7, price: 9000, all: 18, hp: 220, atk: 14 },
+    ring5: { name: '이름 붙은 별', type: 'equip', slot: 'ring', lv: 34, tier: 8, price: 16000, all: 26, hp: 340, atk: 22 },
   });
+  // 문장: 레이드 보스마다 하나씩. 번호는 RAIDS 순서와 같다
+  [['그라톡의 문장', 6, 2], ['무르의 문장', 9, 3], ['골렘의 심장', 12, 3], ['묘지기의 문장', 14, 4], ['흐림의 종소리', 18, 5], ['용의 비늘', 21, 5], ['문지기 왕의 문장', 23, 6], ['지워진 이름', 26, 6], ['선장의 나침반', 30, 7], ['별의 조각', 35, 8]]
+    .forEach(([name, lv, tier], i) => { ITEMS['charm' + i] = { name, type: 'equip', slot: 'charm', lv, tier, price: 300 * tier, all: 1 + tier, hp: 15 * tier, atk: tier * 2 }; });
 }
 
 // drops: [아이템, 확률]. '$2' = 2단계 무작위 장비
@@ -102,6 +114,15 @@ const MOBS = {
   giant:    { name: '서리 거인 흐림', lv: 17, hp: 28000, atk: 77, exp: 1200, gold: [800, 1000], spd: 40, w: 66, h: 84, boss: true, sc: 2.1, near: ['slam', 'slam', 'wave'], far: ['rain', 'leap', 'wave'], adds: 'frost', say: '산이 천천히 몸을 일으킵니다', rageSay: '흐림의 몸에 금이 가고 눈보라가 거세집니다!', drops: [['$5', 1], ['$5', .5], ['hp3', 1], ['mp3', 1]] },
   boss:     { name: '녹슨 왕 모르가르', lv: 21, hp: 50000, atk: 98, exp: 2200, gold: [1300, 1700], spd: 46, w: 60, h: 84, boss: true, near: ['slam', 'slam', 'wave', 'rain'], far: ['wave', 'rain', 'rain', 'leap'], adds: 'rust', say: '모르가르: 문을… 닫아라… 내가 버티는 동안…', rageSay: '녹슨 왕이 분노합니다! 공격이 빨라집니다', drops: [['$6', 1], ['$5', 1], ['ring3', .6], ['hp3', 1], ['mp3', 1]] },
   belian:   { name: '그림자 재상 벨리안', lv: 24, hp: 72000, atk: 108, exp: 4000, gold: [2500, 3000], spd: 54, w: 46, h: 84, boss: true, near: ['slam', 'orbs', 'blink', 'rain'], far: ['orbs', 'rain', 'blink', 'wave'], adds: 'imp', say: '벨리안: 이븐이라는 이름도 꽤 마음에 들었는데 말이지.', rageSay: '벨리안: 삼백 년을 기다렸다. 너 하나쯤은!', drops: [['$6', 1], ['$6', 1], ['$6', .5]] },
+  crab:   { name: '산호 집게', lv: 27, hp: 1750, atk: 122, exp: 255, gold: [95, 150], spd: 50, w: 38, h: 28, aggro: 150, drops: [['hp3', .1], ['$6', .06], ['$7', .03]] },
+  sailor: { name: '가라앉은 선원', lv: 29, hp: 2150, atk: 134, exp: 305, gold: [110, 170], spd: 46, w: 28, h: 42, aggro: 200, shoot: 2.6, drops: [['mp3', .1], ['$6', .05], ['$7', .05]] },
+  mote:   { name: '별부스러기', lv: 32, hp: 2700, atk: 150, exp: 390, gold: [130, 200], spd: 62, w: 28, h: 28, fly: 28, aggro: 220, shoot: 2.4, drops: [['mp4', .06], ['$7', .06], ['$8', .02]] },
+  warden: { name: '별의 탑지기', lv: 34, hp: 3400, atk: 166, exp: 460, gold: [150, 230], spd: 44, w: 32, h: 48, aggro: 180, drops: [['hp4', .07], ['$7', .06], ['$8', .05]] },
+  captain: { name: '떠도는 선장 하르곤', lv: 31, hp: 125000, atk: 142, exp: 9000, gold: [4000, 5000], spd: 50, w: 56, h: 88, boss: true, near: ['slam', 'wave', 'slam', 'orbs'], far: ['orbs', 'leap', 'rain', 'wave'], adds: 'sailor', say: '하르곤: 왕비님의 명이다. 항구가 보일 때까지, 누구도 닻을 내리지 마라.', rageSay: '하르곤: 삼백 년을 항해했다! 여기서 멈출 수 없다!', drops: [['$7', 1], ['$7', 1], ['hp4', 1], ['mp4', 1]] },
+  star:    { name: '이름 없는 별', lv: 37, hp: 190000, atk: 172, exp: 16000, gold: [7000, 8000], spd: 56, w: 60, h: 88, boss: true, near: ['stomp', 'orbs', 'slam', 'blink'], far: ['orbs', 'rain', 'blink', 'stomp'], adds: 'mote', say: '…나를… 뭐라고… 부르지…?', rageSay: '별이 울부짖자 하늘의 이름들이 하나씩 꺼집니다!', drops: [['$8', 1], ['$8', 1], ['$8', .5], ['hp4', 1], ['mp4', 1]] },
+  // 레이드에만 나오는 보스
+  golem:  { name: '고대 골렘 타론', lv: 14, hp: 17000, atk: 64, exp: 700, gold: [560, 700], spd: 34, w: 70, h: 90, boss: true, near: ['slam', 'stomp', 'slam'], far: ['stomp', 'rain', 'leap'], adds: 'skel', say: '골렘의 눈에 천 년 만에 불이 들어옵니다. 바닥이 울리면 뛰어오르세요!', rageSay: '타론의 몸이 붉게 달아오릅니다!', drops: [] },
+  dragon: { name: '붉은 용 이그나르', lv: 23, hp: 56000, atk: 100, exp: 2600, gold: [1500, 1900], spd: 58, w: 84, h: 86, boss: true, near: ['breath', 'slam', 'stomp'], far: ['breath', 'leap', 'rain', 'orbs'], adds: 'imp', say: '이그나르: 작은 것들이 내 황금을 세러 왔구나!', rageSay: '이그나르: 재가 되어라!', drops: [] },
 };
 
 // 발판 [x, y, 너비], 줄 [x, 위, 아래]. 0번 발판은 땅.
@@ -119,8 +140,8 @@ const MAPS = {
   town: {
     name: '브란델 마을', theme: 'town', w: 1500, safe: 440,
     plats: [[0, 560, 1500], [728, 492, 136], [728, 428, 136]], ropes: [[796, 428, 482]],
-    portals: [{ x: 1430, y: 560, to: 'forest', tx: 80, ty: 560 }],
-    npcs: [['edmun', 330], ['stone', 515], ['selin', 640], ['brita', 960], ['rohan', 1260]], spawns: [],
+    portals: [{ x: 1430, y: 560, to: 'forest', tx: 80, ty: 560 }, { x: 70, y: 560, to: 'harbor', tx: 80, ty: 560, q: 's30', hide: 1 }],
+    npcs: [['board', 1130], ['edmun', 330], ['stone', 515], ['selin', 640], ['brita', 960], ['rohan', 1260]], spawns: [],
   },
   forest: { name: '이슬숲', theme: 'forest', w: 2300, plats: FIELD_A, ropes: ROPE_A, npcs: [], spawns: field('blob', 'rabbit', 'goblin'),
     portals: [{ x: 60, y: 560, to: 'town', tx: 1400, ty: 560 }, { x: 1700, y: 362, to: 'lair', tx: 90, ty: 560, q: 's4' }, { x: 2230, y: 560, to: 'swamp', tx: 80, ty: 560, lv: 6 }] },
@@ -142,7 +163,47 @@ const MAPS = {
   keep: arena('녹슨 왕좌', 'keep', 'keep', 'boss', 'ruins', 2190, 560, [{ x: 1050, y: 560, to: 'void', tx: 90, ty: 560, q: 's29' }]),
   void: arena('왕좌 아래의 어둠', 'void', 'keep', 'belian', 'ruins', 2190, 560),
 };
-const TRAVEL = ['town', 'forest', 'swamp', 'tomb', 'camp', 'pass', 'ruins'];
+Object.assign(MAPS, {
+  harbor: { name: '가라앉은 항구', theme: 'sea', w: 2300, plats: FIELD_A, ropes: ROPE_A, npcs: [['mira', 190, 's30']], spawns: field('crab', 'sailor', 'crab').concat([['sailor', 8, 1]]),
+    portals: [{ x: 60, y: 560, to: 'town', tx: 110, ty: 560 }, { x: 1700, y: 362, to: 'ship', tx: 90, ty: 560, q: 's35' }, { x: 2230, y: 560, to: 'spire', tx: 80, ty: 560, q: 's37' }] },
+  ship: arena('돌아온 배의 갑판', 'sea', 'keep', 'captain', 'harbor', 1690, 362),
+  spire: { name: '별의 계단', theme: 'star', w: 2300, plats: FIELD_B, ropes: ROPE_B, npcs: [['elia', 190, 's37']], spawns: field('mote', 'warden', 'mote').concat([['warden', 8, 1]]),
+    portals: [{ x: 60, y: 560, to: 'harbor', tx: 2190, ty: 560 }, { x: 2230, y: 560, to: 'crown', tx: 90, ty: 560, q: 's42' }] },
+  crown: arena('별이 떨어진 자리', 'star', 'keep', 'star', 'spire', 2190, 560),
+});
+const TRAVEL = ['town', 'forest', 'swamp', 'tomb', 'camp', 'pass', 'ruins', 'harbor', 'spire'];
+
+/* ---------- 레이드 ---------- */
+// need: 이 퀘스트를 끝내면 열림, lv: 보통 난이도 추천 레벨, tier: 나오는 장비 단계
+const RAIDS = [
+  { id: 'chief', need: 's4', lv: 8, tier: 2, theme: 'forest', place: '그라톡의 숨은 요새' },
+  { id: 'toadking', need: 's10', lv: 11, tier: 3, theme: 'swamp', place: '무르의 깊은 둥지' },
+  { id: 'golem', need: 's12', lv: 15, tier: 3, theme: 'tomb', place: '잠든 골렘의 방' },
+  { id: 'keeper', need: 's16', lv: 17, tier: 4, theme: 'tomb', place: '묘지기의 지하 회랑' },
+  { id: 'giant', need: 's21', lv: 21, tier: 5, theme: 'snow', place: '흐림의 시험장' },
+  { id: 'dragon', need: 's23', lv: 23, tier: 5, theme: 'keep', place: '용의 둥지' },
+  { id: 'boss', need: 's26', lv: 25, tier: 6, theme: 'keep', place: '녹슨 왕의 기억' },
+  { id: 'belian', need: 's29', lv: 28, tier: 6, theme: 'void', place: '지워진 왕궁' },
+  { id: 'captain', need: 's35', lv: 32, tier: 7, theme: 'sea', place: '끝나지 않는 항해' },
+  { id: 'star', need: 's42', lv: 38, tier: 8, theme: 'star', place: '별의 심장' },
+];
+// 보스 세기는 레벨에서 나온다: hp = 33 * lv^2.4, atk = 4.65 * lv * (1 + lv / 40). 난이도가 레벨을 올리고 아래 값을 곱한다. wait: 공격 사이 쉬는 시간. r: 문장 등급
+const DIFF = [
+  { name: '보통', lv: 0, hp: 1.3, atk: 1.1, wait: 1, exp: .9, gold: 5, r: 1, tip: '병사와 함께라면 편하게 이길 수 있습니다.' },
+  { name: '어려움', lv: 5, hp: 1.45, atk: 2.7, wait: .85, exp: 1.2, gold: 7, r: 2, tip: '붉은 바닥을 피하고 약을 챙겨야 합니다.' },
+  { name: '악몽', lv: 11, hp: 1.45, atk: 5.2, wait: .7, exp: 1.6, gold: 9, r: 3, tip: '한 대가 무섭습니다. 전설 장비가 나옵니다.' },
+];
+const RAID_GEAR = ['희귀 이상 장비 1개', '희귀 이상 장비 2개, 그중 하나는 영웅 이상', '전설 장비 1개와 영웅 이상 장비 1개'];
+// 병사: hp/def는 플레이어 대비, pct는 공격력 대비 %, dodge는 붉은 바닥을 피할 확률
+const HIRE_MAX = 3;
+const HIRE = {
+  shield: { name: '방패병', cost: 26, hp: 2.6, take: .6, pct: 55, cd: 1.1, range: 34, dodge: .35, desc: '앞에 서서 보스의 눈길을 끌고 공격을 막아 줍니다.', names: ['톰', '가렛', '브란'], look: { cls: 'war', body: '#4a6078', hair: '#5a3a20', w: 2, helm: 3, armor: 3, boots: 3 } },
+  archer: { name: '궁수', cost: 22, hp: 1.1, take: 1, pct: 80, cd: 1.15, range: 200, dodge: .75, desc: '멀리서 쉬지 않고 화살을 쏩니다.', names: ['리디아', '로빈', '세라'], look: { cls: 'arc', body: '#6a7a3a', hair: '#b5562f', w: 3, helm: 1, armor: 2, boots: 2 } },
+  healer: { name: '치유사', cost: 34, hp: 1.2, take: 1, pct: 45, cd: 1.8, range: 230, dodge: .8, desc: 'HP가 줄면 6초마다 모두의 HP를 채워 줍니다.', names: ['아네트', '미엘', '오웬'], look: { cls: 'mag', body: '#e8e2d2', hair: '#c98a4a', w: 2, armor: 1, boots: 1, long: true, robe: true } },
+  wizard: { name: '마법사', cost: 32, hp: 1, take: 1, pct: 170, cd: 2.5, range: 170, dodge: .7, desc: '느리지만 여러 적을 한꺼번에 태웁니다.', names: ['펠릭스', '이리스', '바르트'], look: { cls: 'mag', body: '#7a3a6a', hair: '#dfe6ee', w: 4, helm: 2, armor: 1, boots: 1 } },
+};
+const hireCost = (k, lv) => Math.round(HIRE[k].cost * (1 + lv * lv / 45));
+for (const r of RAIDS) { const m = arena(r.place, r.theme, 'keep', r.id, 'town', 1100, 560); m.spawns = []; m.raid = 1; MAPS['raid_' + r.id] = m; }
 
 const NPCS = {
   edmun: { name: '촌장 에드문', chat: '브란델은 작은 마을이지만 아직 불이 꺼진 적은 없다네.', look: { body: '#6b4a8c', hair: '#e4e2df', beard: true, robe: true } },
@@ -152,10 +213,13 @@ const NPCS = {
   iven: { name: '학자 이븐', chat: '기록은 거짓말을 하지 않습니다. 다만 누가 썼는지는 봐야지요.', look: { body: '#3a3f52', hair: '#20242e', robe: true } },
   yuri: { name: '파수꾼 유리', chat: '눈보라가 치면 종소리만 믿고 걸어. 그런데 그 종이 멎었어.', look: { body: '#8a9db5', hair: '#dfe6ee', long: true, armor: 2 } },
   marta: { name: '산장지기 마르타', chat: '여기까지 온 손님은 굶겨 보내지 않아요. 공짜도 아니지만.', shop: { use: ['hp2', 'hp3', 'mp2', 'mp3', 'scroll'], gear: [4, 5] }, look: { body: '#a34a3a', hair: '#8a8078', apron: true } },
+  mira: { name: '항해사 미라', chat: '바다는 다 기억해. 우리가 잊어버린 것까지.', shop: { use: ['hp3', 'hp4', 'mp3', 'mp4', 'scroll'], gear: [6, 7] }, look: { body: '#2f7a8a', hair: '#3a2a2a', long: true, armor: 2, boots: 2 } },
+  elia: { name: '왕비 엘리아', chat: '별을 오래 보고 있으면, 별도 이쪽을 본답니다.', shop: { use: ['hp4', 'mp4', 'scroll'], gear: [7, 8] }, look: { body: '#c9b8e8', hair: '#f4f0ff', long: true, robe: true } },
+  board: { name: '레이드 게시판', board: 1, open: 'raid', look: null },
   stone: { name: '길잡이 돌', stone: 1, look: null },
 };
 
-const CHAPTERS = ['', '이슬숲의 발자국', '안개 늪의 등불', '잠든 왕들', '멎어 버린 종', '녹슨 왕', '그림자의 이름'];
+const CHAPTERS = ['', '이슬숲의 발자국', '안개 늪의 등불', '잠든 왕들', '멎어 버린 종', '녹슨 왕', '그림자의 이름', '왕비의 함대', '이름 없는 별'];
 
 // 이야기. 대사는 여러 쪽이며 '@이름 대사'는 다른 사람의 말, '@me'는 주인공, '@-'는 상황 설명입니다.
 // kill: [몬스터, 수], collect: [아이템, 수, 몬스터, 확률], 둘 다 없으면 찾아가 말하는 퀘스트. end: 보고할 사람
@@ -253,6 +317,47 @@ const QUESTS = [
     offer: ['이븐, 아니 벨리안은 왕좌 아래에 있네. 삼백 년 전 그림자와 거래하고 왕에게 죄를 뒤집어씌운 자야.', '왕좌에 다시 서면 동쪽에 아래로 가는 문이 열릴 걸세. 왕의 잔영이 길을 막을지도 모르지만, 싸우지 않고 지나가도 괜찮네.', '이 마을을 대표해서 하는 말이 아니야. 그냥 늙은이로서 하는 말일세. 꼭 돌아오게.'],
     done: ['@- 멀리서 종이 울립니다. 한 번, 두 번, 그리고 해가 뜹니다.', '들리는가? 삼백 년 만에 제대로 울리는 종일세.', '왕의 이름을 광장 돌에 새로 새기기로 했네. 폭군이 아니라 문지기로. 그 옆자리는 비워 두었어. 자네 이름이 들어갈 자리야.', '@me 저는 그냥 일손을 구한다는 방을 보고 온 건데요.', '하하! 그럼 품삯은 두둑이 줘야겠군.'] },
 
+  { id: 's30', ch: 7, npc: 'edmun', end: 'mira', name: '바다에서 온 종소리', exp: 2500, gold: 1500, items: [['hp3', 6]],
+    offer: ['자네 덕에 종이 다시 울리지 않나. 그런데 간밤에 이상한 일이 있었네.', '우리 종이 한 번 울릴 때마다, 바다 쪽에서 다른 종이 한 번 대답했어.', '@me 바다에 종이 있나요?', '삼백 년 전에는 있었지. 왕비님이 타고 떠난 배에. 마을 서쪽 해안길을 열어 두었네. 항구에 가 보게.'],
+    done: ['멈춰! …아, 산 사람이네. 미안. 요 며칠 산 사람을 못 봐서.', '나는 미라. 우리 집안은 대대로 이 항구에서 배 한 척을 기다렸어. 증조할머니의 증조할머니 때부터. 그런데 그 배가 어젯밤에 진짜로 돌아왔어.'] },
+  { id: 's31', ch: 7, npc: 'mira', name: '부두를 되찾자', kill: ['crab', 18], exp: 5200, gold: 2200, items: [['hp4', 3], ['boots6', 1]],
+    offer: ['배에 가려면 부두부터 치워야 해. 산호 집게들이 잔뜩 올라왔어. 등에 산호가 자란 녀석들이야.', '18마리만 쫓아내 줘. 집게에 물리면 장화도 뚫리니까 조심하고.'],
+    done: ['부두가 보인다! 저기 돛대 보이지? 돛이 다 삭았는데도 바람을 받고 있어.', '배 이름이 "기다림"이래. 할머니가 늘 웃긴 이름이라고 했는데, 지금은 하나도 안 웃겨.'] },
+  { id: 's32', ch: 7, npc: 'mira', name: '삼백 년의 일지', collect: ['log', 12, 'sailor', .6], exp: 5800, gold: 2400, items: [['mp4', 4], ['helm6', 1]],
+    offer: ['가라앉은 선원들이 부두를 걸어 다녀. 무서운데, 이상하게 슬퍼 보여. 다들 젖은 종이를 한 장씩 쥐고 있어.', '항해 일지일 거야. 12장만 모아 줘. 어디를 다녀온 건지 알아야 하니까.'],
+    done: ['@- 미라가 젖은 종이를 난로 앞에 늘어놓습니다.', '"1일째. 왕비님께서 말씀하셨다. 그림자가 온 곳을 찾으면 폐하를 구할 수 있다고."', '"912일째. 바다 끝에서 별이 떨어진 자리를 찾았다. 그곳에는 이름이 없었다. 우리도 하나씩 이름을 잊었다."', '"40,150일째. 배는 돌아가야 한다. 왜 돌아가야 하는지는, 선장님만 기억한다."', '왕비님은 도망간 게 아니었어. 왕을 구하러 간 거였어.'] },
+  { id: 's33', ch: 7, npc: 'mira', name: '선원들의 이름', kill: ['sailor', 20], exp: 6400, gold: 2600, items: [['hp4', 4], ['armor6', 1]],
+    offer: ['일지 뒷장에 선원 명부가 있어. 쓰러뜨리면 내가 이름을 불러 줄게. 에드문 촌장님이 그렇게 하면 잠든다고 했거든.', '20명이야. 나는 목이 쉴 때까지 부를 테니까, 너는 지지 마.'],
+    done: ['…호프, 다니엘, 늙은 피트. 다 불렀어. 다들 내 얼굴을 보고 웃더라.', '그런데 명부에 이름 하나가 남았어. 하르곤 선장. 아직 갑판에서 키를 잡고 있어.'] },
+  { id: 's34', ch: 7, npc: 'brita', name: '바다를 벼리다', collect: ['shell', 14, 'crab', .65], exp: 6800, gold: 2600, items: [['WEAPON7', 1]], lv: 27,
+    offer: ['바닷물에 삼백 년 담근 쇠를 상대한다고? 그럼 보통 날로는 미끄러져.', '붉은 산호를 갈아 섞으면 젖은 것도 벨 수 있어. 산호 집게 등에서 14개 떼어 와.', '참, 저번에 준 무기는 잘 있지? 이름 새긴 건 갈아 끼워도 버리지는 마.'],
+    done: ['색 좀 봐. 파도 같지 않아?', '바다는 처음 만들어 봤어. 다음에는 뭘 만들지 상상도 안 되네. 하늘이라도 벨 거야?'] },
+  { id: 's35', ch: 7, npc: 'mira', name: '닻을 내려라', kill: ['captain', 1], exp: 9500, gold: 5000, items: [['ring4', 1], ['hp4', 6], ['mp4', 4]],
+    offer: ['항구 동쪽 높은 발판에서 갑판으로 건너갈 수 있어. 하르곤 선장은 아직도 항해 중이라고 믿어.', '@me 항구에 도착했다고 말해 주면 안 될까?', '내가 밤새 소리쳤어. 안 들리나 봐. 키에서 손을 떼게 해 줘. 그러면 들을지도 몰라.'],
+    done: ['@- 하르곤이 키를 놓자, 배가 처음으로 흔들림을 멈췄습니다.', '@- "…항구인가. 불빛이 보이는군. 왕비님께 전해 주게. 늦었지만, 도착했다고."', '이 나침반은 북쪽을 안 가리켜. 하늘을 가리켜. 왕비님이 아직 거기 있는 거야.'] },
+  { id: 's36', ch: 7, npc: 'mira', end: 'edmun', name: '하늘을 가리키는 나침반', exp: 2600, gold: 1500, items: [['mp4', 3]],
+    offer: ['이 나침반을 촌장님께 보여 드려. 문지기 집안이라면 별에 대해서도 뭔가 들었을 거야.'],
+    done: ['하늘을 가리킨다… 그래, 노래가 있었네. 아이들 재울 때 부르는.', '"별이 하나 떨어졌네, 이름이 없어 떨어졌네." 나는 그게 그냥 자장가인 줄 알았어.', '그림자는 처음부터 악한 것이 아니었을지도 모르겠군.'] },
+
+  { id: 's37', ch: 8, npc: 'edmun', end: 'elia', name: '별의 계단', exp: 3000, gold: 1800, items: [['hp4', 4]],
+    offer: ['나침반을 항구 동쪽 끝에서 들어 보게. 썰물 때 하늘로 오르는 계단이 보인다는 이야기가 있어.', '이번에는 뭐가 있을지 나도 모르네. 그래도 자네를 막지는 않겠어. 막아도 갈 거니까.'],
+    done: ['@- 계단 끝에 하얀 옷을 입은 사람이 앉아 있습니다. 발끝이 별빛처럼 비칩니다.', '브란델의 종소리를 들었어요. 그럼 그이는… 이제 쉬고 있나요?', '@me 네. 마지막에 아이들이 아직 숲에서 노는지 물으셨어요.', '…그 사람답네요. 고마워요. 삼백 년 만에 듣는 소식이 그런 말이라서 다행이에요.'] },
+  { id: 's38', ch: 8, npc: 'elia', name: '부서진 별빛', kill: ['mote', 22], exp: 8200, gold: 3200, items: [['mp4', 5], ['boots7', 1]],
+    offer: ['그림자의 정체를 알려 줄게요. 이름을 얻지 못하고 떨어진 별이에요. 배가 고픈 게 아니라, 이름이 고픈 거죠.', '벨리안은 별에게 왕의 이름을 주겠다고 약속했어요. 그래서 별이 왕을 삼키려 했던 거예요.', '별에서 떨어진 부스러기들이 계단을 막고 있어요. 22개를 잠재워 주세요.'],
+    done: ['조용해졌네요. 들려요? 별이 울고 있어요. 저는 삼백 년 동안 저 소리를 들었어요.'] },
+  { id: 's39', ch: 8, npc: 'elia', name: '잃어버린 노래', collect: ['dust', 14, 'mote', .6], exp: 8800, gold: 3400, items: [['hp4', 6], ['helm7', 1]],
+    offer: ['별가루에는 사라진 이름들이 노래로 남아 있어요. 하르곤, 선원들, 그리고 우리가 잊은 모두의.', '14줌을 모으면 이름들을 돌려보낼 수 있어요.'],
+    done: ['@- 왕비가 별가루를 하늘에 뿌리자 작은 별자리가 하나 생깁니다. 배 모양입니다.', '이제 선원들은 길을 잃지 않을 거예요. 바다에서는 별을 보고 가니까요.'] },
+  { id: 's40', ch: 8, npc: 'brita', name: '하늘을 베는 법', collect: ['plate', 14, 'warden', .6], exp: 9600, gold: 3600, items: [['WEAPON8', 1]], lv: 32,
+    offer: ['농담이었는데 진짜 하늘에 올라갔어? 세상에.', '별의 탑지기가 입은 강철 조각을 14개만 가져와. 그걸로 내 평생 가장 좋은 걸 만들 거야. 이번에는 진짜로.', '저번에도 그 말 했다고? 매번 진짜야.'],
+    done: ['@- 망치를 내리칠 때마다 대장간 천장에 별이 비쳤습니다.', '됐어. 더는 못 만들어. 이게 끝이야. 이름은 네가 지어. 난 이름 새기는 자리만 비워 뒀어.'] },
+  { id: 's41', ch: 8, npc: 'elia', name: '탑지기의 맹세', kill: ['warden', 22], exp: 10500, gold: 4000, items: [['mp4', 6], ['armor7', 1]],
+    offer: ['탑지기들은 별이 도망치지 못하게 지키던 자들이에요. 이제는 별이 구원받지 못하게 막고 있죠.', '22명을 물러나게 해 주세요. 나쁜 자들은 아니에요. 그만두는 법을 잊었을 뿐.'],
+    done: ['문이 열렸어요. 발터도 저랬을 거예요. 명령을 지키는 사람은 명령이 끝난 줄을 가장 늦게 알지요.', '마지막으로 부탁이 하나 있어요. 별을 이기더라도, 미워하지는 말아 주세요.'] },
+  { id: 's42', ch: 8, npc: 'elia', name: '이름 없는 별', kill: ['star', 1], exp: 18000, gold: 12000, items: [['ring5', 1]],
+    offer: ['계단 동쪽 끝이 별이 떨어진 자리예요. 바닥 전체가 붉어지면 뛰어오르세요. 별이 몸부림치는 거예요.', '@me 쓰러뜨리면 끝나는 건가요?', '아니요. 쓰러뜨리면 그제야 당신 목소리가 들릴 거예요. 그때 말을 걸어 주세요.'],
+    done: ['@- 작아진 별이 손바닥 위에서 떨고 있었습니다. "…나를… 뭐라고 부르지?"', '@me 새벽. 네가 떠 있으면 곧 아침이라는 뜻이야.', '@- 별은 그 이름을 몇 번이고 따라 해 보더니, 하늘로 올라가 제자리를 찾았습니다.', '새벽… 좋은 이름이에요. 이제 저도 내려가도 되겠네요. 그이가 기다리니까요. 늦었다고 한소리 하겠지만.', '브란델로 돌아가세요. 오늘은 아침이 조금 일찍 올 거예요.'] },
+
   // 곁가지 이야기: 하지 않아도 진행에는 문제가 없다
   { id: 'e1', side: 1, npc: 'edmun', need: 's2', name: '이끼 이불', collect: ['moss', 12, 'blob', .7], exp: 90, gold: 200, items: [['hp1', 6]],
     offer: ['이건 급한 일은 아닌데… 내 침대가 딱딱해서 말이야. 마른 이끼 12개면 푹신한 이불이 되거든.'], done: ['오늘은 허리가 안 아프겠군! 비밀로 해 주게. 촌장 체면이 있으니.'] },
@@ -264,8 +369,33 @@ const QUESTS = [
     offer: ['피난 온 아이가 여섯이에요. 늑대 가죽 12장이면 겨울 담요가 충분해요.'], done: ['벌써 둘은 담요 속에서 잠들었어요. 이 장화는 큰애가 골랐어요. 당신한테 어울릴 거래요.'] },
   { id: 'e5', side: 1, npc: 'yuri', need: 's23', name: '파수꾼의 셈', kill: ['wolf', 25], exp: 1800, gold: 1500, items: [['hp3', 6]],
     offer: ['내기할래? 내가 하루에 잡은 늑대가 24마리야. 25마리를 잡으면 내 한 달 봉급을 줄게.'], done: ['졌네. 봉급은 여기. 이번 달은 마르타 스튜로 버텨야겠다.'] },
+  { id: 'r1', side: 1, npc: 'rohan', need: 's4', name: '레이드 게시판', raid: [null, 1], exp: 300, gold: 500, items: [['hp1', 10], ['mp1', 8]],
+    offer: ['마을에 레이드 게시판을 세웠다. 대장간 옆이다. 병사를 고용해 함께 큰 놈을 잡는 거다.', '강해진 그라톡부터 시작해 봐라. 방패병을 앞에 세우고, 치유사를 데려가면 오래 버틴다. 아무 레이드나 한 번 이기고 와라.'],
+    done: ['돌아왔군. 병사들이 네 얘기만 하더라. 다음에도 너랑 가겠다고.', '같은 놈도 어려움, 악몽으로 다시 덤빌 수 있다. 문장은 레이드에서만 나온다. 모아 봐라.'] },
+  { id: 'r2', side: 1, npc: 'rohan', need: 's12', name: '병사들의 대장', raid: [null, 5], exp: 1200, gold: 2500, items: [['hp2', 15], ['mp2', 12]],
+    offer: ['병사들이 물어보더라. 그 사람은 언제 또 오냐고. 레이드를 5번 더 이겨라. 그러면 내가 대장이라고 불러 주지.'],
+    done: ['좋아, 대장. 이 말을 하는 게 이렇게 기분 좋을 줄은 몰랐군.'] },
+  { id: 'r3', side: 1, npc: 'yuri', need: 's23', name: '용을 봤다는 소문', raid: ['dragon', 1], exp: 3000, gold: 3500, items: [['hp3', 12]],
+    offer: ['진짜야. 봉우리 너머로 붉은 게 날아갔어. 날개가 산장보다 컸다니까. 다들 안 믿어.', '게시판에 용의 둥지가 올라왔더라. 이기고 와서 내 말이 맞았다고 해 줘.'],
+    done: ['거봐! 내가 뭐랬어! 마르타! 용 있었대! …스튜 내기했거든. 고마워.'] },
+  { id: 'e6', side: 1, npc: 'brita', need: 's3', name: '토끼 뿔 단추', collect: ['horn', 8, 'rabbit', .7], exp: 160, gold: 260, items: [['boots2', 1]],
+    offer: ['아이들 외투에 단추가 다 떨어졌대. 뿔토끼 뿔을 얇게 썰면 예쁜 단추가 되거든. 8개만 구해 줄래?'], done: ['하나는 네 옷에 달아 줄게. 어, 네 옷에는 단추가 없네. 그럼 장화에 달자.'] },
+  { id: 'e7', side: 1, npc: 'edmun', need: 's7', name: '두꺼비 합창단', kill: ['toad', 16], exp: 420, gold: 420, items: [['hp2', 5]],
+    offer: ['늪두꺼비가 밤마다 노래를 하는데, 박자가 하나도 안 맞아서 잠을 잘 수가 없네. 16마리만 조용히 시켜 주게.'], done: ['어젯밤에는 푹 잤네. 그런데 좀 허전하더군. 딱 한 마리만 남겨 둘 걸 그랬어.'] },
+  { id: 'e8', side: 1, npc: 'rohan', need: 's13', name: '마지막 점호', kill: ['skel', 22], exp: 900, gold: 700, items: [['helm4', 1]],
+    offer: ['촌장이 이름을 불러도 못 듣는 병사들이 남았다. 너무 깊은 곳에 있어서다. 22명을 깨워 다오.', '점호는 끝까지 해야 한다. 한 명도 빼놓지 않는 게 대장이 할 일이니까.'], done: ['전원 확인. 해산.', '…이 말을 해 줄 사람이 삼백 년 동안 없었던 거다.'] },
+  { id: 'e9', side: 1, npc: 'selin', need: 's15', name: '유령에게 덮을 이불', collect: ['mail', 10, 'knight', .6], exp: 1100, gold: 800, items: [['mp2', 12], ['ring2', 1]],
+    offer: ['유령 기사의 사슬을 약초물에 담그면 원망이 빠져나간대요. 깨끗해진 사슬은 무덤에 덮어 주려고요. 10개만 부탁드려요.'], done: ['사슬이 하얘졌어요. 꼭 눈 온 날 이불 같죠. 오늘은 제가 덮어 주고 올게요.'] },
+  { id: 'e10', side: 1, npc: 'marta', need: 's19', name: '한여름의 얼음과자', collect: ['ice', 10, 'frost', .6], exp: 1700, gold: 1100, items: [['hp3', 6], ['mp3', 4]],
+    offer: ['아이들이 얼음과자를 먹고 싶대요. 이 추운 데서요! 녹지 않는 얼음이면 여름까지 두고 먹을 수 있잖아요. 10개만요.'], done: ['녹지 않아서 아무도 못 먹고 있어요. 그래도 다들 하루 종일 핥고 있으니 됐죠, 뭐.'] },
+  { id: 'e11', side: 1, npc: 'brita', need: 's25', name: '꺼지지 않는 화로', collect: ['ember', 12, 'imp', .6], exp: 2700, gold: 1800, items: [['helm5', 1]],
+    offer: ['산장 화로가 자꾸 꺼진대. 잉걸불 12개면 백 년은 걱정 없을 거야. 마르타한테는 내가 줬다고 하지 말고.'], done: ['벌써 눈치챘대. 스튜를 한 솥 보내왔어. 같이 먹을래?'] },
+  { id: 'e12', side: 1, npc: 'mira', need: 's35', name: '게 요리 대회', kill: ['crab', 25], exp: 7000, gold: 4000, items: [['hp4', 6]],
+    offer: ['항구가 다시 열린 기념으로 게 요리 대회를 할 거야. 심사 위원은 나. 재료 담당은 너. 25마리!'], done: ['우승은 셀린이야. 약초 맛이 났는데 아무도 말을 못 꺼냈어.'] },
+  { id: 'e13', side: 1, npc: 'elia', need: 's39', name: '왕에게 보내는 답장', collect: ['log', 10, 'sailor', .6], exp: 9000, gold: 5000, items: [['mp4', 8]],
+    offer: ['저도 편지를 썼답니다. 매일 한 장씩, 배에 실어 보냈지요. 그이가 하나도 못 받았다니, 다시 모아 직접 전해 주고 싶어요. 10장만 찾아 주겠어요?'], done: ['첫 장이 남아 있네요. "오늘은 바다가 잔잔해요. 당신은요?" …이제 옆에서 물어볼 수 있겠네요.'] },
 ];
 { let p = null; for (const q of QUESTS) if (!q.side) { q.need = p; p = q.id; } }
 
 const needExp = lv => Math.floor(29 + 9.5 * Math.pow(lv, 2.05));
-const MAX_LV = 40;
+const MAX_LV = 60;

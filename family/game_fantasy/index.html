@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>브란델 연대기</title>
-<meta name="claude:search" content="중세 판타지 세계를 배경으로 한 2D 횡스크롤 액션 RPG 게임입니다. 전사, 마법사, 궁수 중 하나를 골라 사냥, 퀘스트, 장비 수집, 상점 거래를 하고 녹슨 왕의 비밀을 밝힙니다. 여섯 장으로 이어지는 이야기와 보스 여섯, 2차 전직이 있습니다. 도트 그래픽이며 키보드와 휴대폰 터치로 조작합니다. 메이플스토리 같은 사이드뷰 사냥 RPG, 웹 게임, 플랫폼 게임.">
+<meta name="claude:search" content="중세 판타지 세계를 배경으로 한 2D 횡스크롤 액션 RPG 게임입니다. 전사, 마법사, 궁수 중 하나를 골라 사냥, 퀘스트, 장비 수집, 상점 거래를 하고 녹슨 왕의 비밀을 밝힙니다. 여덟 장으로 이어지는 이야기, 2차 전직, 병사를 고용해 보스를 잡는 레이드가 있습니다. 도트 그래픽이며 키보드와 휴대폰 터치로 조작합니다. 메이플스토리 같은 사이드뷰 사냥 RPG, 웹 게임, 플랫폼 게임.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -45,17 +45,22 @@ img{image-rendering:pixelated;display:block}
 /* 터치 조작 */
 #pad{display:none;touch-action:none}
 #pad button{touch-action:none}
-#dpad{display:grid;grid-template:repeat(3,48px)/repeat(3,52px);touch-action:none}
-#dpad button{padding:0;font-size:20px;border-radius:10px;background:#ece8e0c8}
+#dpad{position:relative;width:148px;height:148px;border-radius:50%;background:#ece8e066;border:3px solid #ece8e0b0;box-shadow:0 0 0 2px #3d0f1e80;touch-action:none}
+#dpad i{position:absolute;width:0;height:0;border:12px solid transparent;filter:drop-shadow(0 0 1px #3d0f1e)}
+#dpad [data-d=JoyUp]{left:calc(50% - 12px);top:-3px;border-bottom:14px solid #fffdf6}#dpad [data-d=ArrowDown]{left:calc(50% - 12px);bottom:-3px;border-top:14px solid #fffdf6}
+#dpad [data-d=ArrowLeft]{top:calc(50% - 12px);left:-3px;border-right:14px solid #fffdf6}#dpad [data-d=ArrowRight]{top:calc(50% - 12px);right:-3px;border-left:14px solid #fffdf6}
+#dpad [data-d=JoyUp].on{border-bottom-color:var(--brass)}#dpad [data-d=ArrowDown].on{border-top-color:var(--brass)}#dpad [data-d=ArrowLeft].on{border-right-color:var(--brass)}#dpad [data-d=ArrowRight].on{border-left-color:var(--brass)}
+#knob{position:absolute;left:calc(50% - 30px);top:calc(50% - 30px);width:60px;height:60px;border-radius:50%;background:#ece8e0d8;border:2px solid var(--deep);box-shadow:inset 0 -5px #c9bfb0;pointer-events:none;transition:transform .08s}.hold #knob{background:var(--brass);box-shadow:inset 0 -5px #c48f16;transition:none}
+#pad #use{position:absolute;z-index:6;min-width:92px;height:52px;border-radius:26px;background:var(--brass);box-shadow:inset 0 -4px #c48f16;font:bold 16px Galmuri11}
 #acts{position:relative;width:236px;height:158px;touch-action:none}
 #acts>button{position:absolute;border-radius:50%;background:#ece8e0d0;padding:0;font-size:14px}
 #acts .slot{border-radius:12px;width:46px;height:46px}#acts .slot u{display:none}
-#acts .on,#dpad .on{background:var(--brass)}
+#acts .on{background:var(--brass)}
 .touch #menu small,.touch #hud .slots{display:none}
 /* 세로로 들었을 때: 게임 화면 아래에 조작부 */
 .touch.port #hud{flex-wrap:wrap;gap:8px;order:2}.touch.port #bars{max-width:none}.touch.port #menu{margin:0;width:100%}.touch.port #menu button{flex:1;padding:2px}
-.touch.port #pad{display:flex;order:3;justify-content:space-between;align-items:center;padding:14px 12px calc(18px + var(--sb));background:var(--deep)}
-.touch.port #dpad{grid-template:repeat(3,46px)/repeat(3,43px)}.touch.port #acts{width:198px;height:178px}
+.touch.port #pad{display:flex;order:3;position:relative;justify-content:space-between;align-items:center;padding:14px 12px calc(18px + var(--sb));background:var(--deep)}
+.touch.port #dpad{width:134px;height:134px}.touch.port #use{left:50%;transform:translateX(-50%);top:-192px}.touch.port #acts{width:198px;height:178px}
 /* 가로로 들었을 때: 화면 전체가 게임, 조작부는 양 끝에 겹침 */
 .touch.land #stage{position:absolute;inset:0}
 .touch.land #hud{position:absolute;z-index:2;top:calc(4px + var(--st));right:calc(8px + var(--sr));left:calc(170px + var(--sl));padding:0;border:0;background:none;gap:8px;align-items:flex-start;pointer-events:none}
@@ -67,6 +72,7 @@ img{image-rendering:pixelated;display:block}
 .touch.land #toasts{left:50%;transform:translateX(-50%);bottom:calc(6px + var(--sb));width:min(320px,calc(100% - 440px));align-items:center}.touch.land #toasts p{align-self:center;font-size:12px}
 .touch.land #pad{display:block}
 .touch.land #dpad{position:absolute;z-index:6;left:calc(12px + var(--sl));bottom:calc(10px + var(--sb))}
+.touch.land #use{right:calc(258px + var(--sr));bottom:calc(12px + var(--sb))}
 .touch.land #acts{position:absolute;z-index:6;right:calc(10px + var(--sr));bottom:calc(10px + var(--sb))}
 
 /* 창 */
@@ -81,10 +87,12 @@ img{image-rendering:pixelated;display:block}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1 1 120px}.end{justify-content:flex-end}
 .line{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--stone2)}.line .grow{flex:1}.line img,.cell img{width:32px;height:32px;flex:none}.line small,.mute{font-size:13px;color:#6a5860;display:block}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:4px}
-.cell{position:relative;min-height:46px;padding:0;display:grid;place-items:center;border-color:#9a8a8c;background:#f8f5ef}.cell.sel{border-color:var(--red);background:#ffe9a0}.cell em{position:absolute;right:2px;bottom:0;font:bold 12px Galmuri11;font-style:normal}.cell.r1{background:#cfe4fa}.cell.r2{background:#f3d2ee}.cell span{font-size:11px;color:#8a7a80;line-height:1.1}
+.cell{position:relative;min-height:46px;padding:0;display:grid;place-items:center;border-color:#9a8a8c;background:#f8f5ef}.cell.sel{border-color:var(--red);background:#ffe9a0}.cell em{position:absolute;right:2px;bottom:0;font:bold 12px Galmuri11;font-style:normal}.cell.r1{background:#cfe4fa}.cell.r2{background:#f3d2ee}.cell.r3{background:#ffdca8}.cell span{font-size:11px;color:#8a7a80;line-height:1.1}
 .det{background:#fff;border:2px solid var(--stone2);padding:8px 10px;display:grid;gap:4px}.up{color:#1f7a34}.down{color:#b3262e}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:2px 14px;background:#fff;padding:8px 10px}.stats div{display:flex;justify-content:space-between}
-.tabs{display:flex;gap:4px}.tabs [aria-pressed=true]{background:var(--brass)}
+.tabs{display:flex;gap:4px}.tabs>.grow{flex:1}
+.raids{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.raids button{display:flex;align-items:center;gap:6px;padding:3px 6px;text-align:left;font-size:13px;line-height:1.25}.raids img{width:28px;height:28px;flex:none}.raids small{display:block;font-size:12px;color:#6a5860}.raids i{font-style:normal;color:#b8aeb0}.raids .won{color:#c07a00}.raids [aria-pressed=true]{background:var(--brass)}
+.line .face{width:54px;height:48px;margin:-6px -8px -2px -12px}.cnt{width:18px;text-align:center}.foot{position:sticky;bottom:-12px;background:var(--stone);padding:6px 0 10px;margin-bottom:-12px;border-top:2px solid var(--stone2)}.tabs [aria-pressed=true]{background:var(--brass)}
 .prog{height:8px;background:var(--stone2)}.prog i{display:block;height:100%;background:var(--red)}
 .talk{flex-wrap:nowrap;align-items:flex-start;min-height:88px}.talk img{width:108px;height:96px;flex:none;margin:-8px -14px 0 -20px}.talk b{color:var(--red)}.talk p{font-size:16px;line-height:1.6}.nar{color:#6a5860;text-align:center;padding:14px 4px}details p{padding:3px 0}summary{cursor:pointer;font-size:13px;color:var(--red);padding:4px 0}
 input[type=range]{width:100%;height:32px;accent-color:var(--red)}
@@ -118,16 +126,17 @@ kbd{font:12px Galmuri11;background:#fff;border:1px solid var(--deep);padding:1px
     <div id="menu"></div>
   </div>
   <div id="pad">
-    <div id="dpad"><i></i><button data-k="ArrowUp" aria-label="위, 대화, 포탈">▲</button><i></i><button data-k="ArrowLeft" aria-label="왼쪽">◀</button><i></i><button data-k="ArrowRight" aria-label="오른쪽">▶</button><i></i><button data-k="ArrowDown" aria-label="아래">▼</button><i></i></div>
+    <div id="dpad" aria-label="방향 조이스틱"><i data-d="JoyUp"></i><i data-d="ArrowLeft"></i><i data-d="ArrowRight"></i><i data-d="ArrowDown"></i><div id="knob"></div></div>
+    <button id="use" data-k="Use" hidden></button>
     <div id="acts"></div>
   </div>
   <div id="veil"></div>
 </div>
 <noscript>이 게임은 자바스크립트가 필요합니다.</noscript>
-<script src="data.js?v=2"></script>
-<script src="art.js?v=2"></script>
-<script src="audio.js?v=2"></script>
-<script src="game.js?v=2"></script>
-<script src="ui.js?v=2"></script>
+<script src="data.js?v=3"></script>
+<script src="art.js?v=3"></script>
+<script src="audio.js?v=3"></script>
+<script src="game.js?v=3"></script>
+<script src="ui.js?v=3"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@ const UI = (() => {
   const img = (id, c = '') => `<img src="${Art.iconURL(id)}" alt="" class="${c}">`;
   const fmt = n => Math.round(n).toLocaleString('ko-KR');
   let win = null, arg = null, sel = null, tab = 'buy', pick = { slot: null, cls: 'war' }, need = true, canStore = true, armed = null;
+  const rd = { i: 0, d: 0, hire: ['shield', 'healer', 'archer'] }; // 레이드 게시판에서 고른 것
   try { localStorage.setItem('brandel-test', '1'); localStorage.removeItem('brandel-test'); } catch { canStore = false; }
 
   /* ---------- 상태바 ---------- */
@@ -30,21 +31,22 @@ const UI = (() => {
     for (const e of document.querySelectorAll('.slot')) {
       const i = SK.indexOf(e.dataset.k), em = e.querySelector('em'), cd = e.querySelector('i');
       if (i >= 0) { const id = CLASSES[S.cls].skills[i], l = S.sk[id] || 0; e.classList.toggle('off', !l || S.mp < SKILLS[id].mp); em.textContent = l ? '' : SKILLS[id].adv && !S.adv ? '전직' : S.lv < SKILLS[id].lv ? 'Lv' + SKILLS[id].lv : '+'; cd.style.height = Math.max(0, (P.cd[id] || 0) / SKILLS[id].cd * 100) + '%'; }
-      else { const k = e.dataset.k === 'KeyG' ? 'hp' : 'mp', c = [1, 2, 3].reduce((n, i) => n + (S.bag[k + i] || 0), 0); em.textContent = c; e.classList.toggle('off', !c); }
+      else { const k = e.dataset.k === 'KeyG' ? 'hp' : 'mp', c = [1, 2, 3, 4].reduce((n, i) => n + (S.bag[k + i] || 0), 0); em.textContent = c; e.classList.toggle('off', !c); }
     }
   }
   const where = id => { const S = Game.S; for (const m of Object.values(MAPS)) for (const [n, , f, u] of m.npcs) if (n === id && (!f || S.q[f] >= 1) && !(u && S.q[u] >= 1)) return m.name + '의'; return ''; };
-  const mobAt = q => { const id = q.kill ? q.kill[0] : q.collect[2]; return Object.values(MAPS).find(m => m.spawns.some(s => s[0] === id)).name; };
+  const mobAt = q => { if (q.raid) return '마을 레이드 게시판'; const id = q.kill ? q.kill[0] : q.collect[2]; return Object.values(MAPS).find(m => m.spawns.some(s => s[0] === id)).name; };
   function tracker() {
     const S = Game.S, q = Game.curQuest(), el = $('track'); let h;
-    if (!q) h = '<b>모든 퀘스트 완료</b>녹슨 왕에게 다시 도전할 수 있습니다';
+    if (!q) h = '<b>모든 퀘스트 완료</b>레이드 게시판에서 악몽 난이도에 도전해 보세요';
     else if (!S.q[q.id]) h = `<b>${q.name}</b>${where(q.npc)} ${NPCS[q.npc].name}에게 말을 거세요`;
-    else if (Game.qReady(q)) h = `<b>${q.name}</b>${q.kill || q.collect ? '완료! ' : ''}${where(Game.qEnd(q))} ${NPCS[Game.qEnd(q)].name}에게 가세요`;
+    else if (Game.qReady(q)) h = `<b>${q.name}</b>${q.kill || q.collect || q.raid ? '완료! ' : ''}${where(Game.qEnd(q))} ${NPCS[Game.qEnd(q)].name}에게 가세요`;
     else h = `<b>${q.name}</b>${mobAt(q)} · ${Game.qGoal(q)} ${Game.qCount(q)} / ${Game.qTotal(q)}`;
     if (el._h !== h) el.innerHTML = el._h = h; $('m-stat').classList.toggle('dot', S.ap > 0); $('m-skill').classList.toggle('dot', S.sp > 0 && CLASSES[S.cls].skills.some(s => (!SKILLS[s].adv || S.adv) && S.lv >= SKILLS[s].lv && (S.sk[s] || 0) < SKILL_MAX));
   }
   let tickN = 0;
-  function tick() { if (!Game.S) return; if (need) { need = false; tracker(); hud(); if (win && WIN[win].live) render(); } else if (++tickN % 6 === 0) hud(); }
+  let useL = null;
+  function tick() { if (!Game.S) return; const l = win ? '' : Game.useLabel(); if (l !== useL) { useL = l; $('use').textContent = l; $('use').hidden = !l; } if (need) { need = false; tracker(); hud(); if (win && WIN[win].live) render(); } else if (++tickN % 6 === 0) hud(); }
   function toast(s, c = '') { const p = document.createElement('p'); p.className = c; p.textContent = s; $('toasts').append(p); while ($('toasts').children.length > (app.classList.contains('land') && app.classList.contains('touch') ? 3 : 5)) $('toasts').firstChild.remove(); setTimeout(() => p.remove(), 3800); }
   const mapName = n => { $('map').textContent = n; };
 
@@ -67,7 +69,7 @@ const UI = (() => {
       else if (sel?.k === 'b' && S.bag[sel.v]) { const it = ITEMS[sel.v]; d = `<b>${it.name}</b><span>${it.desc}</span>${it.type === 'use' ? `<div class="row"><button class="go" data-act="use" data-v="${sel.v}">사용</button></div>` : ''}`; }
       const s = (k, v) => sel?.k === k && String(sel.v) === String(v) ? 'sel' : '';
       return `<div class="row" style="justify-content:space-between"><b>${fmt(S.gold)} 골드</b><span class="mute">가방 ${S.inv.length} / ${Game.INV_MAX}</span></div>
-      <div class="grid" style="grid-template-columns:repeat(5,minmax(0,1fr))">${Object.entries(SLOTS).map(([k, n]) => { const e = S.eq[k]; return `<button class="cell r${e?.r || 0} ${s('e', k)}" data-act="sel" data-k2="e" data-v="${k}" aria-label="${n}">${e ? img(e.id) : `<span>${n}</span>`}</button>`; }).join('')}</div>
+      <div class="grid" style="grid-template-columns:repeat(6,minmax(0,1fr))">${Object.entries(SLOTS).map(([k, n]) => { const e = S.eq[k]; return `<button class="cell r${e?.r || 0} ${s('e', k)}" data-act="sel" data-k2="e" data-v="${k}" aria-label="${n}">${e ? img(e.id) : `<span>${n}</span>`}</button>`; }).join('')}</div>
       <div class="det">${d}</div>
       <div class="grid">${S.inv.map((e, i) => `<button class="cell r${e.r} ${s('i', i)}" data-act="sel" data-k2="i" data-v="${i}" aria-label="${ITEMS[e.id].name}">${img(e.id)}</button>`).join('')}${bag.map(k => `<button class="cell ${s('b', k)}" data-act="sel" data-k2="b" data-v="${k}" aria-label="${ITEMS[k].name}">${img(k)}<em>${S.bag[k]}</em></button>`).join('')}</div>`;
     } },
@@ -81,9 +83,9 @@ const UI = (() => {
       const S = Game.S; return `<p>남은 스킬 점수 <b>${S.sp}</b></p>${CLASSES[S.cls].skills.map((id, i) => { const k = SKILLS[id], l = S.sk[id] || 0, lock = S.lv < k.lv || (k.adv && !S.adv); return `<div class="line">${img(id)}<div class="grow"><b>${k.name}</b> ${l} / ${SKILL_MAX} <kbd>${'ASDFV'[i]}</kbd><small>${lock ? k.adv ? '2차 전직을 하면 배웁니다. ' : `레벨 ${k.lv}부터 배울 수 있습니다. ` : ''}${k.desc(Math.max(1, l))} MP ${k.mp}, 재사용 ${k.cd}초</small>${l && l < SKILL_MAX ? `<small class="up">다음 레벨: ${k.desc(l + 1)}</small>` : ''}</div><button data-act="sp" data-v="${id}" ${S.sp && !lock && l < SKILL_MAX ? 'class="go"' : 'disabled'}>${l ? '올리기' : '배우기'}</button></div>`; }).join('')}`;
     } },
     quest: { t: '퀘스트', live: 1, w: 540, h() {
-      const S = Game.S, row = q => { const st = S.q[q.id], c = Game.qCount(q), n = Game.qTotal(q); return `<div class="line"><div class="grow"><b>${q.name}</b> ${st === 2 ? '<span class="up">완료</span>' : ''}<small>${st === 1 ? `${NPCS[q.npc].name} · ${Game.qGoal(q)}${q.kill || q.collect ? ` ${c} / ${n}` : ''}` : st ? NPCS[q.npc].name : `${where(q.npc)} ${NPCS[q.npc].name}에게 말을 걸면 시작합니다`}</small>${st === 1 && (q.kill || q.collect) ? `<div class="prog"><i style="width:${c / n * 100}%"></i></div>` : ''}${st === 2 ? `<details><summary>이야기 다시 읽기</summary>${[...q.offer, ...q.done].map(t => { const p = say(t, q.npc); return `<p class="mute">${p.n ? `<b>${p.n}</b> ` : ''}${p.t}</p>`; }).join('')}</details>` : ''}</div></div>`; };
+      const S = Game.S, row = q => { const st = S.q[q.id], c = Game.qCount(q), n = Game.qTotal(q); return `<div class="line"><div class="grow"><b>${q.name}</b> ${st === 2 ? '<span class="up">완료</span>' : ''}<small>${st === 1 ? `${NPCS[q.npc].name} · ${Game.qGoal(q)}${q.kill || q.collect || q.raid ? ` ${c} / ${n}` : ''}` : st ? NPCS[q.npc].name : `${where(q.npc)} ${NPCS[q.npc].name}에게 말을 걸면 시작합니다`}</small>${st === 1 && (q.kill || q.collect || q.raid) ? `<div class="prog"><i style="width:${c / n * 100}%"></i></div>` : ''}${st === 2 ? `<details><summary>이야기 다시 읽기</summary>${[...q.offer, ...q.done].map(t => { const p = say(t, q.npc); return `<p class="mute">${p.n ? `<b>${p.n}</b> ` : ''}${p.t}</p>`; }).join('')}</details>` : ''}</div></div>`; };
       const list = QUESTS.filter(q => S.q[q.id] || Game.qAvail(q)), side = list.filter(q => q.side); let h = '';
-      for (let c = 6; c; c--) { const l = list.filter(q => q.ch === c); if (l.length) h += `<h3>${c}장 ${CHAPTERS[c]}</h3>` + l.reverse().map(row).join(''); if (c === Math.max(...list.map(q => q.ch || 0)) && side.length) h += '<h3>곁가지 이야기</h3>' + side.map(row).join(''); } return h;
+      for (let c = CHAPTERS.length - 1; c; c--) { const l = list.filter(q => q.ch === c); if (l.length) h += `<h3>${c}장 ${CHAPTERS[c]}</h3>` + l.reverse().map(row).join(''); if (c === Math.max(...list.map(q => q.ch || 0)) && side.length) h += '<h3>곁가지 이야기</h3>' + side.map(row).join(''); } return h;
     } },
     npc: { t: () => NPCS[arg].name, w: 540, talk: 1, h() {
       const S = Game.S, n = NPCS[arg], r = QUESTS.find(q => Game.qEnd(q) === arg && Game.qReady(q)), mine = QUESTS.filter(q => q.npc === arg && Game.qAvail(q)), a = mine.find(q => !q.side) || mine[0], p = QUESTS.find(q => (q.npc === arg || q.end === arg) && S.q[q.id] === 1);
@@ -92,7 +94,7 @@ const UI = (() => {
       if (r) { pages = r.done; b = rew(r) + `<div class="row end"><button class="go" data-act="qdone" data-v="${r.id}">보상 받기</button></div>`; }
       else if (low) pages = [`아직은 이르다네. 레벨 ${a.lv}이 되면 다시 찾아오게. 지금은 레벨 ${S.lv}이군.`];
       else if (a) { pages = a.offer; b = rew(a) + `<div class="row end"><button data-act="close">나중에</button><button class="go" data-act="qtake" data-v="${a.id}">수락하기</button></div>`; }
-      else if (p) pages = [`${p.name}: ${Game.qGoal(p)}${p.kill || p.collect ? ` ${Game.qCount(p)} / ${Game.qTotal(p)}` : ''}. 기다리고 있겠습니다.`];
+      else if (p) pages = [`${p.name}: ${Game.qGoal(p)}${p.kill || p.collect || p.raid ? ` ${Game.qCount(p)} / ${Game.qTotal(p)}` : ''}. 기다리고 있겠습니다.`];
       const key = (r || a || p || {}).id + !!r; if (key !== pgKey) { pgKey = key; pg = 0; } pg = Math.min(pg, pages.length - 1); const s = say(pages[pg], arg), last = pg === pages.length - 1;
       return `<div class="row talk">${s.src ? `<img src="${s.src}" alt="">` : ''}<div class="grow">${s.n ? `<b>${s.n}</b>` : ''}<p${s.n ? '' : ' class="nar"'}>${s.t}</p></div></div>${last ? b : `<div class="row" style="justify-content:space-between"><span class="mute">${pg + 1} / ${pages.length}</span><button class="go" data-act="next">다음</button></div>`}${n.shop && last ? '<div class="row end"><button data-act="shop">상점 열기</button></div>' : ''}`;
     } },
@@ -110,16 +112,31 @@ const UI = (() => {
       <label for="v-sfx">효과음<input type="range" id="v-sfx" min="0" max="100" value="${Sound.vol.sfx * 100}"></label><label for="v-bgm">배경음<input type="range" id="v-bgm" min="0" max="100" value="${Sound.vol.bgm * 100}"></label>
       <p>${canStore ? '10초마다, 그리고 창을 닫을 때 이 브라우저에 자동 저장됩니다.' : '<span class="down">이 브라우저는 저장을 막고 있습니다. 끝내기 전에 저장 코드를 복사해 두세요.</span>'} 브라우저 데이터를 지우거나 다른 기기로 옮길 때는 저장 코드를 쓰세요.</p>
       <label for="code">저장 코드<textarea id="code" rows="2" readonly>${enc(Game.S)}</textarea></label><div class="row end"><button data-act="copy">저장 코드 복사</button></div>
-      <h3>키보드 조작</h3><div class="keys">${[['← →', '이동'], ['↑', '대화, 포탈, 줄 오르기'], ['↓ + 점프', '발판 아래로'], ['Alt / Space', '점프'], ['Ctrl / X', '공격'], ['A S D F V', '스킬'], ['G / H', 'HP약 / MP약'], ['Z', '줍기'], ['I U K J O', '장비, 능력치, 스킬, 퀘스트, 설정'], ['Esc', '창 닫기']].map(([k, d]) => `<span><kbd>${k}</kbd> ${d}</span>`).join('')}</div>`;
+      <h3>키보드 조작</h3><div class="keys">${[['← →', '이동'], ['↑', '대화, 들어가기, 줄 오르기'], ['↓ + 점프', '발판 아래로'], ['Alt / Space', '점프'], ['Ctrl / X', '공격'], ['A S D F V', '스킬'], ['G / H', 'HP약 / MP약'], ['Z', '줍기'], ['I U K J O', '장비, 능력치, 스킬, 퀘스트, 설정'], ['Esc', '창 닫기']].map(([k, d]) => `<span><kbd>${k}</kbd> ${d}</span>`).join('')}</div>`;
     } },
-    dead: { t: '쓰러졌습니다', w: 420, lock: 1, h: () => `<p>경험치 ${fmt(arg || 0)}을 잃었습니다. 마을에서 HP 60%로 다시 일어납니다.</p><p class="mute">약이 모자랐다면 셀린의 상점에서 넉넉히 챙기세요.</p><div class="row end"><button class="go" data-act="revive">마을에서 부활</button></div>` },
-    ending: { t: '브란델의 종이 울립니다', w: 480, h() { const S = Game.S, m = Math.floor(S.time / 60); return `<p>삼백 년 동안 문이었던 왕은 쉬게 되었고, 그림자는 이름을 잃었습니다. 광장의 돌에는 두 이름이 나란히 새겨졌습니다. 문지기 모르가르, 그리고 ${esc(S.name)}.</p><div class="stats">${[['직업', job(S)], ['레벨', S.lv], ['플레이 시간', m + '분'], ['쓰러뜨린 적', fmt(S.kills)], ['쓰러진 횟수', S.deaths]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div><p class="mute">모험은 계속할 수 있습니다. 보스들은 다시 도전할 수 있고, 새벽의 장비는 왕좌와 그 아래에서만 나옵니다.</p><div class="row end"><button class="go" data-act="close">계속 모험하기</button></div>`; } },
+    raid: { t: '레이드 게시판', w: 640, talk: 1, live: 1, h() {
+      const S = Game.S, w = S.raid.w, r = RAIDS[rd.i], lv = Game.raidLv(r, rd.d), pay = Game.raidPay(r, rd.d), cost = rd.hire.reduce((n, k) => n + hireCost(k, lv), 0), ok = Game.raidOpen(r), T = Game.raidTier(r, rd.d);
+      if (!RAIDS.some(Game.raidOpen)) return '<p>병사들과 함께 강해진 보스를 잡는 곳입니다. 고블린 두목 그라톡을 물리치고 촌장에게 보고하면 첫 레이드가 열립니다.</p>';
+      return `<div class="grid raids">${RAIDS.map((r, i) => { const o = Game.raidOpen(r); if (!o && RAIDS.findIndex(x => !Game.raidOpen(x)) !== i) return ''; const n = w[r.id] || []; return `<button data-act="rboss" data-v="${i}" aria-pressed="${rd.i === i}" ${o ? '' : 'disabled'}>${img('charm' + i)}<span>${o ? MOBS[r.id].name : '아직 잠김'}<small>${o ? DIFF.map((_, d) => `<i class="${n[d] ? 'won' : ''}">★</i>`).join('') : `퀘스트 ‘${QUESTS.find(q => q.id === r.need).name}’ 뒤`}</small></span></button>`; }).join('')}</div>
+      <div class="tabs">${DIFF.map((D, d) => `<button class="grow" data-act="rdiff" data-v="${d}" aria-pressed="${rd.d === d}">${D.name}</button>`).join('')}</div>
+      <div class="det"><b>${MOBS[r.id].name} · ${DIFF[rd.d].name}</b><span class="${S.lv < lv - 1 ? 'down' : 'up'}">추천 레벨 ${lv} (지금 레벨 ${S.lv})</span><span>${DIFF[rd.d].tip}</span><span class="mute">보상: ${RAID_GEAR[rd.d]} (${ITEMS['armor' + T].name.split(' ')[0].replace(/의$/, '')} 등급), 경험치 ${fmt(pay.exp)}, ${fmt(pay.gold)} 골드. ${(w[r.id] || [])[rd.d] ? '가끔' : '처음 이기면'} ${ITEMS['charm' + rd.i].name}</span></div>
+      <div class="row"><b class="grow">고용할 병사 ${rd.hire.length} / ${HIRE_MAX}</b><span>${fmt(S.gold)} 골드</span></div>
+      ${Object.entries(HIRE).map(([k, h]) => { const n = rd.hire.filter(x => x === k).length; return `<div class="line"><img class="face" src="${Art.person(h.look, 'stand0').toDataURL()}" alt=""><div class="grow"><b>${h.name}</b> ${fmt(hireCost(k, lv))} 골드<small>${h.desc}</small></div><button data-act="rless" data-v="${k}" ${n ? '' : 'disabled'} aria-label="${h.name} 줄이기">−</button><b class="cnt">${n}</b><button data-act="rmore" data-v="${k}" ${rd.hire.length < HIRE_MAX ? '' : 'disabled'} aria-label="${h.name} 늘리기">+</button></div>`; }).join('')}
+      <div class="row end foot"><span class="${cost > S.gold ? 'down' : ''}">${cost > S.gold ? '골드가 모자랍니다. ' : `${MOBS[r.id].name.split(' ').at(-1)} ${DIFF[rd.d].name} · `}비용 ${fmt(cost)} 골드</span><button class="go" data-act="rstart" ${ok && cost <= S.gold ? '' : 'disabled'}>출발</button></div>`;
+    } },
+    raidwin: { t: '레이드 승리', w: 480, lock: 1, h() {
+      const R = Game.raid; if (!R?.loot) return ''; const m = Math.floor(R.t / 60), s = Math.floor(R.t % 60);
+      return `<p><b>${MOBS[R.r.id].name} · ${DIFF[R.d].name}</b>${R.first ? ' <span class="up">첫 승리!</span>' : ''}</p><div class="stats"><div><span>경험치</span><b>${fmt(R.pay.exp)}</b></div><div><span>골드</span><b>${fmt(R.pay.gold)}</b></div><div><span>걸린 시간</span><b>${m ? m + '분 ' : ''}${s}초</b></div></div>
+      ${R.loot.map(e => `<div class="line">${img(e.id)}<div class="grow">${eqName(e)}<small>${SLOTS[ITEMS[e.id].slot]} · 레벨 ${ITEMS[e.id].lv} · ${eqLines(e)}</small></div></div>`).join('')}<p class="mute">장비는 가방에 넣어 두었습니다.</p><div class="row end"><button data-act="rback" data-v="1">다른 레이드 고르기</button><button class="go" data-act="rback">마을로 돌아가기</button></div>`;
+    } },
+    dead: { t: () => Game.raid ? '레이드 실패' : '쓰러졌습니다', w: 420, lock: 1, h: () => (Game.raid ? '<p>병사들이 당신을 마을로 데려왔습니다. 고용비 말고는 잃은 것이 없습니다.</p><p class="mute">방패병은 보스의 눈길을 끌고, 치유사는 HP를 채워 줍니다. 난이도를 낮추거나 장비를 먼저 갖추는 것도 방법입니다.</p>' : `<p>경험치 ${fmt(arg || 0)}을 잃었습니다. 마을에서 HP 60%로 다시 일어납니다.</p><p class="mute">약이 모자랐다면 셀린의 상점에서 넉넉히 챙기세요.</p>`) + '<div class="row end"><button class="go" data-act="revive">마을로 돌아가기</button></div>' },
+    ending: { t: () => arg === 's42' ? '하늘에 별이 하나 늘었습니다' : '브란델의 종이 울립니다', w: 480, h() { const S = Game.S, m = Math.floor(S.time / 60), z = arg === 's42'; return `<p>${z ? `이름이 없어 떨어졌던 별은 '새벽'이 되었습니다. 왕비는 삼백 년 만에 왕의 곁으로 돌아갔고, 항구에는 다시 배가 들어옵니다. 브란델 아이들의 자장가에는 한 소절이 늘었습니다. "${esc(S.name)}, 별에게 이름을 준 사람."` : `삼백 년 동안 문이었던 왕은 쉬게 되었고, 그림자는 이름을 잃었습니다. 광장의 돌에는 두 이름이 나란히 새겨졌습니다. 문지기 모르가르, 그리고 ${esc(S.name)}.`}</p><div class="stats">${[['직업', job(S)], ['레벨', S.lv], ['플레이 시간', m + '분'], ['쓰러뜨린 적', fmt(S.kills)], ['레이드 승리', S.raid.n + '번'], ['쓰러진 횟수', S.deaths]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div><p class="mute">${z ? '모험은 계속할 수 있습니다. 레이드 게시판의 악몽 난이도에서는 전설 장비가 나옵니다.' : '그런데 바다 쪽에서 다른 종이 대답했습니다. 촌장 에드문에게 말을 걸면 7장이 시작됩니다.'}</p><div class="row end"><button class="go" data-act="close">계속 모험하기</button></div>`; } },
   };
   function render() {
     const w = WIN[win], old = veil.querySelector('.body'), y = old && veil.dataset.w === win ? old.scrollTop : 0; veil.dataset.w = win;
     veil.innerHTML = `<div class="win" style="--w:${w.w}px" role="dialog" aria-labelledby="wt"><header><h2 id="wt">${typeof w.t === 'function' ? w.t() : w.t}</h2>${w.lock ? '' : '<button data-act="close" aria-label="닫기">닫기</button>'}</header><div class="body">${w.h()}</div></div>`; veil.querySelector('.body').scrollTop = y;
   }
-  function open(n, a) { if (!Game.S) return; if (win === n && a === undefined) return close(); Game.keys.clear(); win = n; arg = a ?? arg; sel = null; armed = null; veil.hidden = false; Sound.play('ui'); render(); }
+  function open(n, a) { if (!Game.S) return; if (win === n && a === undefined) return close(); Game.keys.clear(); win = n; arg = a ?? arg; sel = null; armed = null; if (n === 'raid') { if (!Game.raidOpen(RAIDS[rd.i])) rd.i = 0; rd.hire = (Game.S.raid.hire || rd.hire).slice(); } veil.hidden = false; Sound.play('ui'); render(); }
   function close() { if (win && WIN[win].lock) return; win = null; veil.hidden = true; veil.innerHTML = ''; document.activeElement?.blur(); }
   const isOpen = () => !!win;
 
@@ -157,7 +174,11 @@ const UI = (() => {
     buy: v => buy(v, 1), buy10: v => buy(v, 10),
     sell: v => { const S = Game.S, e = S.inv.splice(+v, 1)[0]; earn(sellPrice(e)); }, selletc: v => { const S = Game.S, n = S.bag[v]; delete S.bag[v]; earn(n * ITEMS[v].price); },
     sellall: () => { if (armed !== 'sellall') { armed = 'sellall'; return render(); } armed = null; const S = Game.S; let g = 0; S.inv = S.inv.filter(e => e.r || (g += sellPrice(e), false)); earn(g); },
-    revive: () => { win = null; veil.hidden = true; Game.respawn(); }, quit: () => { Game.quit(); Sound.bgm('town'); title(); },
+    rboss: v => { rd.i = +v; Sound.play('ui'); render(); }, rdiff: v => { rd.d = +v; Sound.play('ui'); render(); },
+    rmore: v => { if (rd.hire.length < HIRE_MAX) rd.hire.push(v); Sound.play('ui'); render(); }, rless: v => { const i = rd.hire.indexOf(v); if (i >= 0) rd.hire.splice(i, 1); Sound.play('ui'); render(); },
+    rstart: () => { const p = [...rd.hire].sort((a, b) => Object.keys(HIRE).indexOf(b) - Object.keys(HIRE).indexOf(a)); if (Game.raidStart(rd.i, rd.d, p)) { close(); Sound.play('portal'); } },
+    rback: v => { win = null; veil.hidden = true; veil.innerHTML = ''; Game.enter('town', 1100, 560); Game.save(); if (v) open('raid'); },
+    revive: () => { win = null; veil.hidden = true; veil.innerHTML = ''; Game.respawn(); }, quit: () => { Game.quit(); Sound.bgm('town'); title(); },
     copy: () => { const c = $('code'); navigator.clipboard?.writeText(c.value).then(() => toast('저장 코드를 복사했습니다', 'good')).catch(() => { c.select(); toast('코드를 선택했습니다. 직접 복사해 주세요'); }); },
     load: v => { if (Game.load(+v)) begin(); }, new: v => { pick.slot = +v; title('new'); }, cls: v => { pick.name = $('name').value; pick.cls = v; title('new'); }, back: () => { armed = null; title(); }, import: () => title('import'), manage: () => title('manage'),
     wipe: v => { if (armed !== 'wipe' + v) armed = 'wipe' + v; else { Game.store.put(v); armed = null; } title('manage'); },
@@ -184,19 +205,29 @@ const UI = (() => {
     if (/^F\d|^Tab$/.test(e.code)) return; e.preventDefault(); Sound.start(); if (!e.repeat) { Game.keys.add(e.code); Game.pressed.add(e.code); }
   });
   addEventListener('keyup', e => { Game.keys.delete(e.code); if (Game.S && /^Alt/.test(e.code)) e.preventDefault(); });
-  const release = () => { Game.keys.clear(); touches.clear(); document.querySelectorAll('.on').forEach(b => b.classList.remove('on')); };
+  const release = () => { Game.keys.clear(); touches.clear(); joyEnd(); document.querySelectorAll('.on').forEach(b => b.classList.remove('on')); };
   addEventListener('blur', release);
 
-  /* ---------- 터치: 손가락을 떼지 않고 미끄러뜨려도 방향이 바뀐다 ---------- */
-  const touches = new Map();
+  /* ---------- 터치 ---------- */
+  const touches = new Map(), joy = { id: null, dirs: new Set() }, dpad = $('dpad'), knob = $('knob');
+  // 조이스틱: 원 가운데에서 엄지까지의 방향으로 움직인다. 엄지가 원 밖으로 나가도 떼기 전까지 이어진다
+  function joyMove(e) {
+    const r = dpad.getBoundingClientRect(), R = r.width / 2, sx = e.clientX - r.left - R, sy = e.clientY - r.top - R, [x, y] = app.classList.contains('rot') ? [sy, -sx] : [sx, sy], d = Math.hypot(x, y), k = d > R * .55 ? R * .55 / d : 1, on = new Set();
+    knob.style.transform = `translate(${x * k}px,${y * k}px)`;
+    if (d > R * .2) { if (Math.abs(x) > d * .38) on.add(x > 0 ? 'ArrowRight' : 'ArrowLeft'); if (Math.abs(y) > d * .68) on.add(y > 0 ? 'ArrowDown' : 'JoyUp'); }
+    for (const c of joy.dirs) if (!on.has(c)) Game.keys.delete(c); if (!win) for (const c of on) Game.keys.add(c); joy.dirs = on;
+    for (const a of dpad.querySelectorAll('[data-d]')) a.classList.toggle('on', on.has(a.dataset.d));
+  }
+  function joyEnd() { for (const c of joy.dirs) Game.keys.delete(c); joy.dirs = new Set(); joy.id = null; knob.style.transform = ''; dpad.classList.remove('hold'); for (const a of dpad.querySelectorAll('.on')) a.classList.remove('on'); }
+  dpad.addEventListener('pointerdown', e => { if (joy.id !== null) return; e.preventDefault(); Sound.start(); try { e.target.releasePointerCapture(e.pointerId); } catch { } if (win && !WIN[win].talk) close(); joy.id = e.pointerId; dpad.classList.add('hold'); joyMove(e); });
+  addEventListener('pointermove', e => { if (e.pointerId === joy.id) joyMove(e); });
   const under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#pad [data-k]');
   function setT(id, b) {
     const o = touches.get(id); if (o === b) return; if (o) { touches.delete(id); if (![...touches.values()].includes(o)) { Game.keys.delete(o.dataset.k); o.classList.remove('on'); } }
     if (b) { if (win && !WIN[win].talk) close(); touches.set(id, b); b.classList.add('on'); if (!win) { Game.keys.add(b.dataset.k); Game.pressed.add(b.dataset.k); } }
   }
   $('pad').addEventListener('pointerdown', e => { const b = under(e); if (!b) return; e.preventDefault(); Sound.start(); try { b.releasePointerCapture(e.pointerId); } catch { } setT(e.pointerId, b); });
-  addEventListener('pointermove', e => { const o = touches.get(e.pointerId); if (!o) return; const b = under(e); if (o.closest('#dpad') ? b && b.closest('#dpad') : false) setT(e.pointerId, b); });
-  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => setT(e.pointerId, null));
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === joy.id) joyEnd(); setT(e.pointerId, null); });
   $('slots').addEventListener('pointerdown', e => { const b = e.target.closest('[data-k]'); if (b && !win) { const k = b.dataset.k; Game.keys.add(k); Game.pressed.add(k); setTimeout(() => Game.keys.delete(k), 60); } });
   document.addEventListener('contextmenu', e => { if (!typing(e)) e.preventDefault(); });
 
@@ -216,5 +247,5 @@ const UI = (() => {
 
   function boot(d) { layout(); Game.init($('cv')); document.fonts?.load('12px Galmuri11', '가').catch(() => {}); document.fonts?.load('10px Galmuri9', '가').catch(() => {}); document.fonts?.load('bold 14px Galmuri11', '가').catch(() => {}); if (Number.isInteger(d?.slot) && Game.load(d.slot)) begin(); else title(); }
   setTimeout(() => { const h = window.claude?.hot; h?.snapshot?.(() => { if (!Game.S) return {}; Game.save(); return { slot: Game.slot }; }); h?.ready ? h.ready(boot) : boot(h?.data); });
-  return { refresh, tick, toast, mapName, open, close, isOpen, title };
+  return { refresh, tick, toast, mapName, open, close, isOpen, title, isTouch: () => app.classList.contains('touch') };
 })();

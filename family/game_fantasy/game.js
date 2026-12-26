@@ -4,7 +4,7 @@ const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; retur
 
 const Game = (() => {
   let S = null, slot = 0;                 // S: 저장되는 값
-  let map, mobs = [], drops = [], shots = [], fx = [], nums = [], zones = [], P, spawnQ = [];
+  let map, mobs = [], drops = [], shots = [], fx = [], nums = [], zones = [], P, spawnQ = [], raid = null, allies = [];
   let banner = null, cam = { x: 0, y: 0 }, time = 0, shake = 0, saveT = 0, fade = 0;
   const keys = new Set(), pressed = new Set();
 
@@ -18,12 +18,12 @@ const Game = (() => {
   function valid(d) { return !!(d && d.v === 1 && CLASSES[d.cls] && MAPS[d.map] && Array.isArray(d.inv) && d.st && d.eq && d.bag && d.q && d.sk && [d.lv, d.exp, d.gold].every(Number.isFinite)); }
   function create(i, name, cls) { P = null;
     const w = CLASSES[cls].weapon;
-    S = { v: 1, name, cls, lv: 1, exp: 0, gold: 50, hp: 1, mp: 1, st: { str: 4, dex: 4, int: 4, vit: 4 }, ap: 0, sp: 0, sk: { [CLASSES[cls].skills[0]]: 1 }, inv: [], eq: { weapon: { id: w + 1, r: 0, b: {} }, armor: { id: 'armor1', r: 0, b: {} } }, bag: { hp1: 5, mp1: 5 }, q: {}, qk: {}, map: 'town', seen: { town: 1 }, adv: 0, time: 0, kills: 0, deaths: 0 };
+    S = { v: 1, name, cls, lv: 1, exp: 0, gold: 50, hp: 1, mp: 1, st: { str: 4, dex: 4, int: 4, vit: 4 }, ap: 0, sp: 0, sk: { [CLASSES[cls].skills[0]]: 1 }, inv: [], eq: { weapon: { id: w + 1, r: 0, b: {} }, armor: { id: 'armor1', r: 0, b: {} } }, bag: { hp1: 5, mp1: 5 }, q: {}, qk: {}, map: 'town', seen: { town: 1 }, adv: 0, time: 0, kills: 0, deaths: 0, raid: { w: {}, n: 0 } };
     S.st[CLASSES[cls].main] = 10; slot = i; const t = stats(); S.hp = t.hp; S.mp = t.mp; enter('town', 440, 560); save();
   }
   function load(i) { const d = store.all()[i]; if (!valid(d)) return false; S = JSON.parse(JSON.stringify(d)); slot = i; P = null; // 앞 캐릭터의 강화 효과를 넘기지 않는다
     for (const k in S.bag) if (!ITEMS[k]) delete S.bag[k]; // 옛 저장에만 있는 물건
-    if (S.hp <= 0) S.hp = 1; S.seen ||= { town: 1 }; const M = MAPS[S.map]; if (M.back) enter(...M.back); else enter(S.map, M.safe || 90, 560); return true; }
+    if (S.hp <= 0) S.hp = 1; S.seen ||= { town: 1 }; S.raid ||= { w: {}, n: 0 }; const M = MAPS[S.map]; if (M.back) enter(...M.back); else enter(S.map, M.safe || 90, 560); return true; }
   function quit() { save(); S = null; map = null; }
 
   /* ---------- 능력치 ---------- */
@@ -47,7 +47,7 @@ const Game = (() => {
     if (k) { const v = Math.max(1, Math.round(k * (it.tier + rnd(0, 1.5)))); b[CLASSES[S.cls].main] = v; if (it.slot === 'weapon') b.atk = Math.round(k * it.tier * 1.3); else b.def = Math.round(k * it.tier * .8); if (r > 1) b.hp = 12 * it.tier; }
     return { id, r, b };
   }
-  function randomEquip(tier) { const s = ['weapon', 'helm', 'armor', 'boots'][Math.random() * 4 | 0]; return makeEquip((s === 'weapon' ? CLASSES[S.cls].weapon : s) + tier); }
+  function randomEquip(tier, minR = 0) { const s = ['weapon', 'helm', 'armor', 'boots'][Math.random() * 4 | 0]; return makeEquip((s === 'weapon' ? CLASSES[S.cls].weapon : s) + tier, minR); }
   const INV_MAX = 30;
   function give(id, n = 1, eq) {
     if (id.startsWith('WEAPON')) { id = CLASSES[S.cls].weapon + id.slice(6); eq = makeEquip(id, 1); }
@@ -66,7 +66,7 @@ const Game = (() => {
     if (id === 'scroll') { if (S.map === 'town') return UI.toast('이미 마을에 있습니다'); enter('town', 440, 560); Sound.play('portal'); }
     if (!--S.bag[id]) delete S.bag[id]; Sound.play('drink'); UI.refresh();
   }
-  function quick(k) { const miss = stats()[k] - S[k], own = [3, 2, 1].map(i => k + i).filter(i => S.bag[i]); use(own.find(i => miss >= ITEMS[i][k] * .6) || own.at(-1) || k + '1'); }
+  function quick(k) { const miss = stats()[k] - S[k], own = [4, 3, 2, 1].map(i => k + i).filter(i => S.bag[i]); use(own.find(i => miss >= ITEMS[i][k] * .6) || own.at(-1) || k + '1'); }
   function addExp(n) {
     if (S.lv >= MAX_LV) return; S.exp += n;
     while (S.exp >= needExp(S.lv) && S.lv < MAX_LV) {
@@ -83,27 +83,72 @@ const Game = (() => {
 
   /* ---------- 퀘스트 ---------- */
   const qAvail = q => !S.q[q.id] && (!q.need || S.q[q.need] === 2);
-  const qTotal = q => (q.kill || q.collect || [0, 1])[1];
-  const qCount = q => q.kill ? Math.min(q.kill[1], S.qk[q.id] || 0) : q.collect ? Math.min(q.collect[1], S.bag[q.collect[0]] || 0) : 1;
+  const qTotal = q => (q.kill || q.collect || q.raid || [0, 1])[1];
+  const qCount = q => q.raid ? Math.min(q.raid[1], S.qk[q.id] || 0) : q.kill ? Math.min(q.kill[1], S.qk[q.id] || 0) : q.collect ? Math.min(q.collect[1], S.bag[q.collect[0]] || 0) : 1;
   const qEnd = q => q.end || q.npc;
-  const qGoal = q => q.kill ? `${MOBS[q.kill[0]].name} 처치` : q.collect ? `${ITEMS[q.collect[0]].name} 수집` : `${NPCS[qEnd(q)].name}에게 가기`;
+  const qGoal = q => q.raid ? `${q.raid[0] ? MOBS[q.raid[0]].name + ' ' : ''}레이드 승리` : q.kill ? `${MOBS[q.kill[0]].name} 처치` : q.collect ? `${ITEMS[q.collect[0]].name} 수집` : `${NPCS[qEnd(q)].name}에게 가기`;
   const qReady = q => S.q[q.id] === 1 && qCount(q) >= qTotal(q);
   const npcMark = id => QUESTS.some(q => qEnd(q) === id && qReady(q)) ? '?' : QUESTS.some(q => q.npc === id && qAvail(q)) ? '!' : '';
   function qAccept(q) { S.q[q.id] = 1; S.qk[q.id] = 0; Sound.play('quest'); UI.toast(`퀘스트 시작: ${q.name}`, 'good'); if (q.ch && !QUESTS.some(o => o !== q && o.ch === q.ch && S.q[o.id])) banner = { a: q.ch + '장', b: CHAPTERS[q.ch], t: 0 }; UI.refresh(); save(); }
   function qFinish(q) {
     if (!qReady(q)) return; S.q[q.id] = 2; if (q.collect && !(S.bag[q.collect[0]] -= q.collect[1])) delete S.bag[q.collect[0]];
-    S.gold += q.gold; UI.toast(`퀘스트 완료: ${q.name}`, 'good'); for (const [id, n] of q.items) give(id, n); if (q.adv) { S.adv = 1; S.sk[CLASSES[S.cls].skills[4]] = 1; banner = { a: '2차 전직', b: CLASSES[S.cls].up, t: 0 }; UI.toast(`${josa(SKILLS[CLASSES[S.cls].skills[4]].name, '을', '를')} 익혔습니다 (V)`, 'good'); } addExp(q.exp); Sound.play('quest'); save(); if (q.id === 's29') setTimeout(() => S && UI.open('ending'), 900);
+    S.gold += q.gold; UI.toast(`퀘스트 완료: ${q.name}`, 'good'); for (const [id, n] of q.items) give(id, n); if (q.adv) { S.adv = 1; S.sk[CLASSES[S.cls].skills[4]] = 1; banner = { a: '2차 전직', b: CLASSES[S.cls].up, t: 0 }; UI.toast(`${josa(SKILLS[CLASSES[S.cls].skills[4]].name, '을', '를')} 익혔습니다 (V)`, 'good'); } addExp(q.exp); Sound.play('quest'); save(); if (q.id === 's29' || q.id === 's42') setTimeout(() => S && UI.open('ending', q.id), 900);
   }
   const curQuest = () => QUESTS.find(q => S.q[q.id] === 1) || QUESTS.find(q => !q.side && qAvail(q)) || QUESTS.find(qAvail);
   const npcsHere = () => map.npcs.filter(([, , f, u]) => (!f || S.q[f] >= 1) && !(u && S.q[u] >= 1));
+  const ports = () => map.portals.filter(p => !p.hide || !shut(p));
   const shut = p => (p.lv && S.lv < p.lv) || (p.q && !S.q[p.q]);
 
   /* ---------- 맵 ---------- */
   function enter(id, x, y) {
-    S.map = id; map = MAPS[id]; S.seen[id] = 1; drops = []; shots = []; fx = []; nums = []; zones = []; spawnQ = []; mobs = []; fade = 1;
+    S.map = id; map = MAPS[id]; S.seen[id] = 1; drops = []; shots = []; fx = []; nums = []; zones = []; spawnQ = []; mobs = []; fade = 1; raid = null; allies = [];
     P = { x, y, vx: 0, vy: 0, face: 1, plat: 0, rope: null, act: null, inv: 1, buff: P && !P.dead ? P.buff : {}, cd: {}, anim: 0, drop: -1, dropT: 0, still: 0, dead: 0, dash: 0 }; stC = null;
     for (const [m, pl, n, a, b] of map.spawns) for (let i = 0; i < n; i++) spawn({ m, pl, a, b });
     cam.x = x - view.w / 2; cam.y = 640; Sound.bgm(map.song || map.theme); UI.mapName(map.name); UI.refresh();
+  }
+
+  /* ---------- 레이드 ---------- */
+  const raidOpen = r => S.q[r.need] === 2, raidLv = (r, d) => r.lv + DIFF[d].lv;
+  const raidTier = (r, d) => { let t = r.tier; while (ITEMS['armor' + (t + 1)]?.lv <= raidLv(r, d)) t++; return t; };
+  const raidPay = (r, d) => ({ exp: Math.round(1.6 * raidLv(r, d) ** 2.5 * DIFF[d].exp), gold: Math.round(raidLv(r, d) ** 2 * DIFF[d].gold) });
+  function raidStart(i, d, picks) {
+    const r = RAIDS[i], lv = raidLv(r, d), D = DIFF[d], cost = picks.reduce((n, k) => n + hireCost(k, lv), 0); if (!raidOpen(r) || picks.length > HIRE_MAX || S.gold < cost) return false;
+    S.gold -= cost; S.raid.hire = picks; enter('raid_' + r.id, 90, 560); raid = { r, i, d, lv, t: 0 }; const t = stats(), pay = raidPay(r, d); S.hp = t.hp; S.mp = t.mp;
+    spawn({ m: r.id, pl: 0, a: 760, b: 780 }); const m = mobs[0]; m.d = { ...MOBS[r.id], lv, hp: Math.round(33 * lv ** 2.4 * D.hp), atk: Math.round(4.65 * lv * (1 + lv / 40) * D.atk), exp: pay.exp, drops: [] }; m.hp = m.d.hp;
+    const seen = {}; allies = picks.map((k, n) => { const h = HIRE[k], q = seen[k] = (seen[k] ?? -1) + 1, hp = Math.round(t.hp * h.hp); return { k, h, name: h.names[q], x: 130 + n * 34, y: 560, vy: 0, hp, max: hp, face: 1, t: n, cd: 1 + n * .3, act: 0, hit: 0, inv: 0, down: 0, go: 0, hc: 3, off: n * 26 - 20, dg: new WeakMap() }; });
+    banner = { a: `레이드 · ${D.name}`, b: r.place, t: 0 }; UI.refresh(); save(); return true;
+  }
+  function raidWin() {
+    const { r, i, d } = raid, w = S.raid.w[r.id] ||= [0, 0, 0], first = !w[d], T = raidTier(r, d), pay = raidPay(r, d); w[d]++; S.raid.n++; raid.won = 1;
+    const loot = [[1], [1, 2], [3, 2]][d].map(q => randomEquip(T, q)); if (first || Math.random() < .35) loot.push(makeEquip('charm' + i, DIFF[d].r)); S.inv.push(...loot); S.gold += pay.gold; raid.loot = loot; raid.pay = pay; raid.first = first;
+    for (const q of QUESTS) if (S.q[q.id] === 1 && q.raid && (!q.raid[0] || q.raid[0] === r.id) && qCount(q) < q.raid[1]) { S.qk[q.id]++; if (qReady(q)) UI.toast(`${josa(NPCS[qEnd(q)].name, '을', '를')} 찾아가세요: ${q.name} 완료`, 'good'); }
+    const me = raid; setTimeout(() => { if (S && raid === me && !P.dead) { Sound.play('quest'); UI.open('raidwin'); } }, 1500);
+  }
+  const alive = () => allies.filter(a => !a.down);
+  function hurtAlly(a, atk, from) {
+    if (a.down || a.inv > 0) return; const t = stats(), v = Math.max(1, Math.round(atk * rnd(.88, 1.12) * (1 - t.def / (t.def + 70)) * a.h.take)); a.hp -= v; a.inv = .8; a.hit = .15; num(a.x, a.y - 54, v, '#ffb0a0', 12);
+    if (a.hp <= 0) { a.hp = 0; a.down = 20; a.y = 560; a.vy = 0; UI.toast(`${a.h.name} ${josa(a.name, '이', '가')} 쓰러졌습니다. 20초 뒤에 일어납니다`, 'bad'); }
+  }
+  function allyStep(a, dt) {
+    a.t += dt; a.cd -= dt; a.hit -= dt; a.inv -= dt; a.act -= dt; a.go = 0; if (a.down) { a.down -= dt; if (a.down <= 0) { a.down = 0; a.hp = a.max * .5; a.inv = 1.5; fx.push({ k: 'ring', x: a.x, y: a.y - 24, t: 0, d: .4, r: 40, c: '#ffe45a' }); } return; }
+    if (a.y < 560 || a.vy < 0) { a.vy += 1400 * dt; a.y = Math.min(560, a.y + a.vy * dt); if (a.y >= 560) a.vy = 0; }
+    const ground = a.y >= 560, hop = () => { if (ground) a.vy = -470; }, dodge = z => { if (!a.dg.has(z)) a.dg.set(z, Math.random() < a.h.dodge); return a.dg.get(z); }, move = d => { a.face = d; a.go = 1; a.x = clamp(a.x + d * 165 * dt, 20, map.w - 20); };
+    if (shots.some(s => s.foe && s.thru && Math.abs(s.x - a.x) < 62 && (s.vx > 0) === (s.x < a.x) && dodge(s))) hop();
+    const z = zones.find(z => Math.abs(a.x - z.x) < z.w / 2 + 12 && dodge(z)); if (z) { if (z.k === 'stomp' || z.k === 'breath') { if (z.t < .33) hop(); } else return move(a.x < 60 ? 1 : a.x > map.w - 60 ? -1 : Math.sign(a.x - z.x) || 1); }
+    if (a.k === 'healer' && (a.hc -= dt) <= 0) { const t = stats(), low = !P.dead && S.hp < t.hp * .8, L = alive().filter(o => o.hp < o.max * .8); if (low || L.length) { a.hc = 6; a.act = .5; Sound.play('drink'); if (!P.dead) { const v = Math.min(t.hp * .14, t.hp - S.hp); S.hp += v; if (v > 1) num(P.x, P.y - 50, '+' + Math.round(v), '#7dea7a'); fx.push({ k: 'ring', x: P.x, y: P.y - 24, t: 0, d: .4, r: 36, c: '#9ff0a8' }); UI.refresh(); } for (const o of alive()) { o.hp = Math.min(o.max, o.hp + o.max * .14); fx.push({ k: 'ring', x: o.x, y: o.y - 24, t: 0, d: .4, r: 30, c: '#9ff0a8' }); } } }
+    const L = mobs.filter(m => !m.dead), T = L.filter(m => !m.d.boss && Math.abs(m.x - a.x) < 190).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0] || L.find(m => m.d.boss); if (!T) { const d = P.x - a.x; if (Math.abs(d) > 70 + a.off) move(Math.sign(d)); return; }
+    const dx = T.x - a.x, reach = a.h.range + T.d.w / 2, side = Math.sign(-dx) || -1, want = clamp(T.x + side * (reach - 14 + (a.h.range > 60 ? a.off : a.off * .3)), 30, map.w - 30), gap = want - a.x;
+    if (a.act <= 0 && Math.abs(gap) > 16 && (Math.abs(dx) > reach || Math.abs(dx) < reach - 70)) move(Math.sign(gap)); else a.face = Math.sign(dx) || 1;
+    if (a.cd <= 0 && Math.abs(dx) <= reach + 30) {
+      a.cd = a.h.cd * rnd(.9, 1.1); a.act = .4; a.face = Math.sign(dx) || 1; const b = box(T), y = a.y - 24, vy = clamp(((b.y1 + b.y2) / 2 - y) / Math.max(40, Math.abs(dx)) * 430, -200, 200);
+      if (a.k === 'shield') { fx.push({ k: 'slash', x: a.x, y: a.y - 24, f: a.face, r: 40, t: 0, d: .16, c: '#cfe0ff' }); hurtMob(T, a.h.pct, { by: a }); }
+      else shots.push({ t: 0, hit: new Set(), x: a.x + a.face * 6, y, vx: a.face * 430, vy: Math.abs((b.y1 + b.y2) / 2 - y) > 14 ? vy : 0, max: 1, life: .8, pct: a.h.pct, by: a, k: { archer: 'arrow', healer: 'bolt', wizard: 'fire' }[a.k], aoe: a.k === 'wizard' ? 60 : 0 });
+    }
+  }
+  function drawAlly(a) {
+    if (a.down) { g.save(); g.globalAlpha = .75; g.translate(Math.round(a.x), 556); g.rotate(-Math.PI / 2 * a.face); g.drawImage(Art.person(a.h.look, 'stand0'), -36, -40); g.restore(); tag(`${a.name} ${Math.ceil(a.down)}초`, a.x, 566, '#ffb0a0'); return; }
+    shadow(a.x, 560, 13); const p = a.act > 0 ? (a.act > .25 ? 'atk0' : 'atk1') : a.y < 560 ? 'jump' : a.go ? 'walk' + Math.floor(a.t * 9) % 4 : Math.sin(a.t * 3) > 0 ? 'stand0' : 'stand1'; let c = Art.person(a.h.look, p); if (a.hit > 0) c = Art.white(c); spr(c, a.x, a.y + 3, a.face, 2);
+    const y = Math.round(a.y - 58); g.fillStyle = '#22161f'; g.fillRect(Math.round(a.x - 15), y, 30, 5); g.fillStyle = '#6fd06a'; g.fillRect(Math.round(a.x - 14), y + 1, Math.ceil(28 * a.hp / a.max), 3); tag(a.name, a.x, 566, '#bfe3ff');
   }
   function spawn(s) {
     const d = MOBS[s.m], [px, py, pw] = map.plats[s.pl], a = s.a ?? px + 14, b = s.b ?? px + pw - 14;
@@ -119,10 +164,10 @@ const Game = (() => {
   const box = m => ({ x1: m.x - m.d.w / 2, x2: m.x + m.d.w / 2, y1: m.y - (m.d.fly || 0) - m.d.h, y2: m.y - (m.d.fly || 0) + 2 });
   const inBox = (x1, y1, x2, y2) => mobs.filter(m => { const b = box(m); return !m.dead && b.x2 > x1 && b.x1 < x2 && b.y2 > y1 && b.y1 < y2; }).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x));
   function hurtMob(m, pct, o = {}) {
-    if (m.dead) return; const t = stats(), crit = Math.random() * 100 < t.crit, v = Math.max(1, Math.round(t.atk * pct / 100 * rnd(.88, 1.12) * (crit ? 1.6 : 1)));
-    m.hp -= v; m.hit = .18; m.mad = 8; const b = box(m); num(m.x + rnd(-6, 6), b.y1 - 6 - (o.i || 0) * 13, v, crit ? '#ffb02a' : '#fff', crit ? 18 : 14); Sound.play(crit ? 'crit' : 'hit');
+    if (m.dead) return; const t = stats(), by = o.by, crit = !by && Math.random() * 100 < t.crit, v = Math.max(1, Math.round(t.atk * pct / 100 * rnd(.88, 1.12) * (crit ? 1.6 : 1)));
+    m.hp -= v; if (!by) m.hit = .18; m.mad = 8; const b = box(m); num(m.x + rnd(-6, 6), b.y1 - 6 - (o.i || 0) * 13, v, crit ? '#ffb02a' : by ? '#bfe3ff' : '#fff', crit ? 18 : by ? 12 : 14); if (!by) Sound.play(crit ? 'crit' : 'hit');
     for (let i = 0; i < 5; i++) spark(m.x, (b.y1 + b.y2) / 2, crit ? '#ffd24a' : '#fff');
-    if (!m.d.boss) { m.kb = (o.kb ?? 90) * Math.sign(m.x - P.x || P.face); if (o.slow) m.slow = 4; }
+    if (!m.d.boss) { m.kb = (o.kb ?? 90) * Math.sign(m.x - (by || P).x || (by || P).face); if (o.slow) m.slow = 4; }
     if (m.hp <= 0) kill(m);
   }
   const melee = (x0, x1, y0, y1, pct, max, o) => { const a = P.x + P.face * x0, b = P.x + P.face * x1, l = inBox(Math.min(a, b), P.y + y0, Math.max(a, b), P.y + y1).slice(0, max); l.forEach(m => hurtMob(m, pct, o)); return l; };
@@ -132,15 +177,15 @@ const Game = (() => {
       if (q.kill?.[0] === m.id && qCount(q) < q.kill[1]) { S.qk[q.id]++; if (qReady(q)) { Sound.play('quest'); UI.toast(`${josa(NPCS[qEnd(q)].name, '을', '를')} 찾아가세요: ${q.name} 완료`, 'good'); } }
       if (q.collect?.[2] === m.id && qCount(q) + drops.filter(d => d.id === q.collect[0] && !d.gone).length < q.collect[1] && Math.random() < q.collect[3]) dropItem(m, q.collect[0]);
     }
-    dropItem(m, 'gold', Math.round(rnd(...d.gold)));
+    if (!(raid && d.boss)) dropItem(m, 'gold', Math.round(rnd(...d.gold)));
     for (const [id, p] of d.drops) if (Math.random() < p) { if (id[0] === '$') { const e = randomEquip(+id[1]); dropItem(m, e.id, 1, e); } else dropItem(m, id, 1, isEquip(id) ? makeEquip(id) : null); }
-    addExp(d.exp); if (d.boss) { shake = 1; zones = []; shots = []; mobs.forEach(o => { if (o !== m && !o.dead) o.dead = .001; }); UI.toast(`${josa(d.name, '을', '를')} 물리쳤습니다!`, 'good'); save(); } else if (map.spawns.length && !m.add) spawnQ.push({ s: m.s, t: 7 });
+    addExp(d.exp); if (d.boss) { shake = 1; zones = []; shots = []; mobs.forEach(o => { if (o !== m && !o.dead) o.dead = .001; }); UI.toast(`${josa(d.name, '을', '를')} 물리쳤습니다!`, 'good'); if (raid) raidWin(); save(); } else if (map.spawns.length && !m.add) spawnQ.push({ s: m.s, t: 7 });
   }
   function dropItem(m, id, n = 1, eq) { drops.push({ id, n, eq, x: clamp(m.x + rnd(-22, 22), 12, map.w - 12), y: m.y - 20, vy: -190, fl: floorAt(m.x, m.y - 4), t: 0 }); }
   function hurt(atk, from) {
     if (P.inv > 0 || P.dead) return; const t = stats(), v = Math.max(1, Math.round(atk * rnd(.88, 1.12) * (1 - t.def / (t.def + 70)))); S.hp -= v; P.inv = 1.3; P.still = -4; num(P.x, P.y - 54, v, '#ff6a78', 16); Sound.play('hurt'); shake = Math.max(shake, .18);
     P.rope = null; P.vx = Math.sign(P.x - from || -P.face) * 130; if (P.plat >= 0) { P.vy = -170; P.plat = -1; } P.kb = .22;
-    if (S.hp <= 0) { S.hp = 0; P.dead = .001; P.act = null; const loss = S.lv >= MAX_LV ? 0 : Math.min(S.exp, Math.round(needExp(S.lv) * .05)); S.exp -= loss; S.deaths++; save(); setTimeout(() => S && P.dead && UI.open('dead', loss), 900); } UI.refresh();
+    if (S.hp <= 0) { S.hp = 0; P.dead = .001; P.act = null; const loss = S.lv >= MAX_LV || raid ? 0 : Math.min(S.exp, Math.round(needExp(S.lv) * .05)); S.exp -= loss; S.deaths++; save(); setTimeout(() => S && P.dead && UI.open('dead', loss), 900); } UI.refresh();
   }
   function shoot(o) { shots.push({ t: 0, hit: new Set(), y: P.y - 24, x: P.x + P.face * 4, vx: P.face * 430, max: 1, life: .6, ...o }); }
   // 활과 마법은 가까운 높이의 적을 향해 살짝 휘어진다
@@ -178,7 +223,7 @@ const Game = (() => {
   }
 
   /* ---------- 업데이트 ---------- */
-  const K = { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], jump: ['AltLeft', 'AltRight', 'Lang1', 'Space', 'KeyC'], atk: ['ControlLeft', 'ControlRight', 'KeyX'], pick: ['KeyZ'] };
+  const K = { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp', 'JoyUp'], down: ['ArrowDown'], jump: ['AltLeft', 'AltRight', 'Lang1', 'Space', 'KeyC'], atk: ['ControlLeft', 'ControlRight', 'KeyX'], pick: ['KeyZ'] };
   const held = k => K[k].some(c => keys.has(c)), tap = k => K[k].some(c => pressed.has(c));
   function step(dt) {
     if (!S || !map) { time += dt; pressed.clear(); return; }
@@ -186,7 +231,7 @@ const Game = (() => {
     time += dt; S.time += dt; saveT += dt; if (saveT > 10) save(); shake = Math.max(0, shake - dt); if (banner && (banner.t += dt) > 3.6) banner = null; fade = Math.max(0, fade - dt * 3);
     if (P.dead) P.dead += dt; else player(dt);
     if (!S || !map) return; const m0 = map;
-    mobs.forEach(m => mobStep(m, dt)); if (map !== m0) return; mobs = mobs.filter(m => !(m.dead > .5));
+    mobs.forEach(m => mobStep(m, dt)); if (map !== m0) return; if (raid) { raid.t += dt; allies.forEach(a => allyStep(a, dt)); } mobs = mobs.filter(m => !(m.dead > .5));
     spawnQ = spawnQ.filter(q => (q.t -= dt) > 0 || (spawn(q.s), false)); shotStep(dt); zoneStep(dt);
     for (const d of drops) { d.t += dt; if (d.y < d.fl || d.vy < 0) { d.vy += 700 * dt; d.y = Math.min(d.fl, d.y + d.vy * dt); } if (d.id === 'gold' && d.t > .5 && Math.abs(d.x - P.x) < 34 && Math.abs(d.y - P.y) < 40 && !P.dead) pick(d); }
     if (held('pick') && !P.dead) { const d = drops.find(d => !d.gone && d.t > .3 && Math.abs(d.x - P.x) < 36 && Math.abs(d.y - P.y) < 44); if (d && time - (P.pt || 0) > .12) { P.pt = time; pick(d); } }
@@ -196,16 +241,19 @@ const Game = (() => {
   function pick(d) {
     if (d.id === 'gold') { S.gold += d.n; Sound.play('coin'); num(P.x, P.y - 58, `+${d.n} 골드`, '#ffd75e', 12); UI.refresh(); } else { if (d.eq && S.inv.length >= INV_MAX) { if (tap('pick')) UI.toast('가방이 가득 찼습니다', 'bad'); return; } give(d.id, d.n, d.eq); Sound.play('item'); } d.gone = 1;
   }
+  // 바로 앞의 문이나 사람
+  const near = () => !P || P.dead || P.rope || P.plat < 0 ? {} : { po: ports().find(p => Math.abs(p.x - P.x) < 26 && Math.abs(p.y - P.y) < 8), n: npcsHere().find(([, x]) => Math.abs(x - P.x) < 44 && P.plat === 0) };
+  const useLabel = () => { const { po, n } = near(); return po ? raid ? '나가기' : '들어가기' : n ? (NPCS[n[0]].look ? '대화' : '보기') : ''; };
   function player(dt) {
     const t = stats(); P.inv -= dt; P.kb = Math.max(0, (P.kb || 0) - dt); P.dropT -= dt; P.anim += dt; for (const k in P.cd) P.cd[k] -= dt;
     for (const k in P.buff) if ((P.buff[k] -= dt) <= 0) { delete P.buff[k]; dirty(); }
     P.still = P.vx || P.act ? Math.min(P.still, 0) : P.still + dt; S.mp = Math.min(t.mp, S.mp + (1 + t.mp * .012) * dt); if (P.still > 1.5) S.hp = Math.min(t.hp, S.hp + t.hp * .025 * dt);
     const dir = (held('right') ? 1 : 0) - (held('left') ? 1 : 0);
     // 대화와 포탈
-    if (tap('up') && P.plat >= 0 && !P.act) {
-      const po = map.portals.find(p => Math.abs(p.x - P.x) < 26 && Math.abs(p.y - P.y) < 8), n = npcsHere().find(([, x]) => Math.abs(x - P.x) < 44 && P.plat === 0);
+    if ((pressed.has('ArrowUp') || pressed.has('Use')) && !P.act) {
+      const { po, n } = near();
       if (po) { if (po.lv && S.lv < po.lv) return UI.toast(`위험한 곳입니다. 레벨 ${po.lv}부터 들어갈 수 있습니다`, 'bad'); if (shut(po)) return UI.toast('아직 길이 막혀 있습니다. 이야기를 더 진행하면 열립니다', 'bad'); Sound.play('portal'); enter(po.to, po.tx, po.ty); save(); return; }
-      if (n) { UI.open(n[0] === 'stone' ? 'travel' : 'npc', n[0]); return; }
+      if (n) { UI.open(NPCS[n[0]].open || (n[0] === 'stone' ? 'travel' : 'npc'), n[0]); return; }
     }
     // 줄타기
     if (P.rope) {
@@ -248,38 +296,42 @@ const Game = (() => {
 
   /* ---------- 보스 ---------- */
   function bossStep(m, dt, dx) {
-    const r = m.hp / m.d.hp, rage = r < .35, wait = rage ? .95 : 1.6; m.stT -= dt; const near = Math.abs(dx);
+    const T = m.tg && !m.tg.down ? m.tg : P; dx = T.x - m.x; const r = m.hp / m.d.hp, rage = r < .35, wait = (rage ? .95 : 1.6) * (raid ? DIFF[raid.d].wait : 1); m.stT -= dt; const near = Math.abs(dx);
     if (!m.said) { m.said = 1; UI.toast(m.d.say); }
     if ((r < .66 && m.phase < 1) || (r < .33 && m.phase < 2)) { m.phase++; shake = .5; Sound.play('boom'); UI.toast(m.phase > 1 ? m.d.rageSay : `${josa(MOBS[m.d.adds].name, '이', '가')} 몰려옵니다`, 'bad'); for (const x of [180, 920]) { mobs.push(bossAdd(m.d.adds, x)); } }
     if (m.st === 'idle') {
       if (near > 70) { m.dir = Math.sign(dx); m.x = clamp(m.x + m.dir * m.d.spd * (rage ? 1.6 : 1) * dt, m.a, m.b); m.go = 1; } else m.go = 0;
       if (m.stT <= 0 && !P.dead) {
-        m.dir = Math.sign(dx) || 1; const o = near < 150 ? m.d.near : m.d.far; let n; do n = o[Math.random() * o.length | 0]; while (n === m.last && Math.random() < .7); m.last = n; m.st = n; m.stT = { slam: .75, wave: .65, rain: .5, leap: .85, orbs: .6, blink: .55 }[n] * (rage ? .8 : 1); m.done = 0;
+        m.dir = Math.sign(dx) || 1; const L = alive(), sh = L.filter(a => a.k === 'shield'); m.next = sh.length && Math.random() < .55 ? sh[0] : L.length && Math.random() < .2 ? L[Math.random() * L.length | 0] : P; const o = near < 150 ? m.d.near : m.d.far; let n; do n = o[Math.random() * o.length | 0]; while (n === m.last && Math.random() < .7); m.last = n; m.st = n; m.stT = { slam: .75, wave: .65, rain: .5, leap: .85, orbs: .6, blink: .55, stomp: 1.05, breath: .95 }[n] * (rage ? .8 : 1); m.done = 0;
         if (n === 'slam') zones.push({ x: m.x + m.dir * 85, w: 170, h: 70, t: m.stT, a: m.d.atk * 1.25, k: 'slam' });
-        if (n === 'blink') { fx.push({ k: 'ring', x: m.x, y: m.y - 40, t: 0, d: .4, r: 60, c: '#b04aff' }); m.x = clamp(P.x - P.face * 95, m.a, m.b); m.dir = Math.sign(P.x - m.x) || 1; fx.push({ k: 'ring', x: m.x, y: m.y - 40, t: 0, d: .4, r: 60, c: '#b04aff' }); Sound.play('portal'); zones.push({ x: m.x + m.dir * 75, w: 170, h: 70, t: m.stT + .15, a: m.d.atk * 1.2, k: 'slam' }); }
-        if (n === 'leap') { m.x0 = m.x; m.tx = clamp(P.x, 90, map.w - 90); m.lt = m.stT; zones.push({ x: m.tx, w: 170, h: 60, t: m.stT, a: m.d.atk * 1.25, k: 'slam' }); }
-        if (n === 'rain') { const c = rage ? 8 : 6; for (let i = 0; i < c; i++) zones.push({ x: i ? clamp(P.x + rnd(-330, 330), 30, map.w - 30) : P.x, w: 44, h: 420, t: .95 + i * .13, a: m.d.atk, k: 'sword' }); }
+        if (n === 'stomp') zones.push({ x: map.w / 2, w: map.w, h: 26, t: m.stT, a: m.d.atk * 1.1, k: 'stomp' });
+        if (n === 'breath') { const e = m.x + m.dir * 30, f = clamp(e + m.dir * 400, 0, map.w); zones.push({ x: (e + f) / 2, w: Math.abs(f - e), h: 60, t: m.stT, a: m.d.atk * 1.2, k: 'breath' }); }
+        if (n === 'blink') { fx.push({ k: 'ring', x: m.x, y: m.y - 40, t: 0, d: .4, r: 60, c: '#b04aff' }); m.x = clamp(T.x - T.face * 95, m.a, m.b); m.dir = Math.sign(T.x - m.x) || 1; fx.push({ k: 'ring', x: m.x, y: m.y - 40, t: 0, d: .4, r: 60, c: '#b04aff' }); Sound.play('portal'); zones.push({ x: m.x + m.dir * 75, w: 170, h: 70, t: m.stT + .15, a: m.d.atk * 1.2, k: 'slam' }); }
+        if (n === 'leap') { m.x0 = m.x; m.tx = clamp(T.x, 90, map.w - 90); m.lt = m.stT; zones.push({ x: m.tx, w: 170, h: 60, t: m.stT, a: m.d.atk * 1.25, k: 'slam' }); }
+        if (n === 'rain') { const c = rage ? 8 : 6; for (let i = 0; i < c; i++) zones.push({ x: i ? clamp(T.x + rnd(-330, 330), 30, map.w - 30) : T.x, w: 44, h: 420, t: .95 + i * .13, a: m.d.atk, k: 'sword' }); }
       }
     } else if (m.st === 'leap') { const k = 1 - Math.max(0, m.stT) / m.lt; m.x = m.x0 + (m.tx - m.x0) * k; m.y = m.gy - Math.sin(k * Math.PI) * 130; if (m.stT <= 0) { m.y = m.gy; m.st = 'rest'; m.stT = wait * .6; } }
     else if (m.stT <= 0) {
-      if (m.st === 'orbs') { Sound.play('magic'); const y = m.gy - 40, a0 = Math.atan2(P.y - 24 - y, dx); for (const o of rage ? [-.5, -.25, 0, .25, .5] : [-.32, 0, .32]) shots.push({ foe: 1, k: 'ghost', x: m.x + m.dir * 24, y, vx: Math.cos(a0 + o) * 205, vy: Math.sin(a0 + o) * 205, t: 0, life: 3.2, atk: m.d.atk * .8 }); }
-      if (m.st === 'rest') { m.st = 'idle'; m.stT = wait; } else { if (m.st === 'wave') { shake = .3; Sound.play('boom'); for (const v of rage ? [1, -1, .6, -.6] : [1, -1]) shots.push({ foe: 1, k: 'wave', x: m.x + v * 40, y: m.gy - 12, vx: v * 250, vy: 0, t: 0, life: 3.4, atk: m.d.atk * .95, thru: 1 }); } m.last2 = m.st; m.st = 'rest'; m.stT = .55; }
+      if (m.st === 'orbs') { Sound.play('magic'); const y = m.gy - 40, a0 = Math.atan2(T.y - 24 - y, dx); for (const o of rage ? [-.5, -.25, 0, .25, .5] : [-.32, 0, .32]) shots.push({ foe: 1, k: 'ghost', x: m.x + m.dir * 24, y, vx: Math.cos(a0 + o) * 205, vy: Math.sin(a0 + o) * 205, t: 0, life: 3.2, atk: m.d.atk * .8 }); }
+      if (m.st === 'rest') { m.st = 'idle'; m.stT = wait; m.tg = m.next === P ? null : m.next; } else { if (m.st === 'wave') { shake = .3; Sound.play('boom'); for (const v of rage ? [1, -1, .6, -.6] : [1, -1]) shots.push({ foe: 1, k: 'wave', x: m.x + v * 40, y: m.gy - 12, vx: v * 250, vy: 0, t: 0, life: 3.4, atk: m.d.atk * .95, thru: 1 }); } m.last2 = m.st; m.st = 'rest'; m.stT = .55; }
     }
   }
-  const bossAdd = (id, x) => { const d = MOBS[id]; fx.push({ k: 'pillar', x, y: 560, t: 0, d: .6 }); return { id, d, add: 1, a: 40, b: map.w - 40, x, y: 560, gy: 560, hp: d.hp, dir: 1, walk: 1, t: 0, hit: 0, mad: 99, slow: 0, kb: 0, cd: 1, born: 0, go: 1 }; };
+  const bossAdd = (id, x) => { const d = raid ? { ...MOBS[id], lv: raid.lv, hp: Math.round(2.2 * raid.lv ** 2), atk: Math.round(3 * raid.lv * (1 + raid.lv / 40) * DIFF[raid.d].atk), drops: [] } : MOBS[id]; fx.push({ k: 'pillar', x, y: 560, t: 0, d: .6 }); return { id, d, add: 1, a: 40, b: map.w - 40, x, y: 560, gy: 560, hp: d.hp, dir: 1, walk: 1, t: 0, hit: 0, mad: 99, slow: 0, kb: 0, cd: 1, born: 0, go: 1 }; };
   function zoneStep(dt) {
-    zones = zones.filter(z => { if ((z.t -= dt) > 0) return true; Sound.play(z.k === 'slam' ? 'boom' : 'swing'); if (z.k === 'slam') shake = .35; fx.push({ k: z.k === 'slam' ? 'burst' : 'sword', x: z.x, y: 560, w: z.w, t: 0, d: .3 });
+    zones = zones.filter(z => { if ((z.t -= dt) > 0) return true; Sound.play(z.k === 'sword' ? 'swing' : 'boom'); if (z.k !== 'sword') shake = .35;
+      if (z.k === 'sword' || z.k === 'slam') fx.push({ k: z.k === 'slam' ? 'burst' : 'sword', x: z.x, y: 560, w: z.w, t: 0, d: .3 }); else for (let x = z.x - z.w / 2 + 45; x < z.x + z.w / 2; x += 90) { fx.push({ k: 'burst', x, y: 560, w: 88, t: 0, d: z.k === 'stomp' ? .22 : .4 }); if (z.k === 'breath') for (let i = 0; i < 6; i++) spark(x + rnd(-45, 45), 560 - rnd(0, 60), ['#ff6a2a', '#ffd24a', '#fff2a0'][i % 3], rnd(-60, 60), rnd(-120, 0), .5, 4); }
+      for (const a of allies) if (Math.abs(a.x - z.x) < z.w / 2 + 6 && a.y > 560 - z.h) hurtAlly(a, z.a, z.x);
       if (Math.abs(P.x - z.x) < z.w / 2 + 6 && P.y > 560 - z.h && !P.dead) hurt(z.a, z.x); return false; });
   }
   function shotStep(dt) {
     shots = shots.filter(s => {
       s.t += dt; s.x += s.vx * dt; s.y += (s.vy || 0) * dt; if (s.t > s.life || s.x < 0 || s.x > map.w) return false;
-      if (s.foe) { const h = s.k === 'wave' ? 22 : 10; if (Math.abs(s.x - P.x) < 16 && s.y + h > P.y - 42 && s.y - h < P.y && P.inv <= 0 && !P.dead) { hurt(s.atk, s.x - s.vx); return !!s.thru; } return true; }
+      if (s.foe) { const h = s.k === 'wave' ? 22 : 10; if (Math.abs(s.x - P.x) < 16 && s.y + h > P.y - 42 && s.y - h < P.y && P.inv <= 0 && !P.dead) { hurt(s.atk, s.x - s.vx); return !!s.thru; } for (const a of allies) if (!a.down && a.inv <= 0 && Math.abs(s.x - a.x) < 16 && s.y + h > a.y - 42 && s.y - h < a.y) { hurtAlly(a, s.atk, s.x); if (!s.thru) return false; } return true; }
       if (s.k === 'fire' || s.k === 'phoenix') spark(s.x, s.y, ['#ff9a2a', '#ffdf6a'][Math.random() * 2 | 0], rnd(-20, 20), rnd(-20, 20), .3, 3); else if (s.k === 'bolt') spark(s.x, s.y, '#9fe6ff', 0, 0, .2);
       const near = s.t < .06 ? 36 : 0; // 바로 앞에 떠 있는 적도 맞도록 쏜 직후에는 위아래로 넓게 본다
       for (const m of inBox(s.x - 9, s.y - Math.max(near, s.big || 9), s.x + 9, s.y + (s.big || 9))) if (!s.hit.has(m)) {
-        s.hit.add(m); if (s.aoe) { fx.push({ k: 'ring', x: s.x, y: s.y, t: 0, d: .3, r: s.aoe, c: '#ff8a2a' }); for (let i = 0; i < 16; i++) spark(s.x, s.y, ['#ff6a2a', '#ffd24a'][i % 2], rnd(-150, 150), rnd(-150, 90), .4, 3); Sound.play('boom'); inBox(s.x - s.aoe, s.y - s.aoe, s.x + s.aoe, s.y + s.aoe).slice(0, 4).forEach(o => hurtMob(o, s.pct)); return false; }
-        hurtMob(m, s.pct, { kb: 70, i: nums.filter(n => n.t < .15 && Math.abs(n.x - m.x) < 20).length }); if (--s.max <= 0) return false;
+        s.hit.add(m); if (s.aoe) { fx.push({ k: 'ring', x: s.x, y: s.y, t: 0, d: .3, r: s.aoe, c: '#ff8a2a' }); for (let i = 0; i < 16; i++) spark(s.x, s.y, ['#ff6a2a', '#ffd24a'][i % 2], rnd(-150, 150), rnd(-150, 90), .4, 3); Sound.play('boom'); inBox(s.x - s.aoe, s.y - s.aoe, s.x + s.aoe, s.y + s.aoe).slice(0, 4).forEach(o => hurtMob(o, s.pct, { by: s.by })); return false; }
+        hurtMob(m, s.pct, { by: s.by, kb: 70, i: nums.filter(n => n.t < .15 && Math.abs(n.x - m.x) < 20).length }); if (--s.max <= 0) return false;
       }
       return true;
     });
@@ -304,11 +356,11 @@ const Game = (() => {
     const tx = map.w < view.w ? (map.w - view.w) / 2 : clamp(P.x - view.w / 2 + P.face * 20, 0, map.w - view.w), ty = clamp(P.y - view.h * .66, 0, Math.max(0, 640 - view.h)); cam.x += (tx - cam.x) * .12; cam.y += (ty - cam.y) * .12; if (map.w < view.w) cam.x = tx; else cam.x = clamp(cam.x, 0, map.w - view.w); cam.y = view.h > 640 ? 640 - view.h : clamp(cam.y, 0, 640 - view.h);
     const sx = shake > 0 ? rnd(-4, 4) * Math.min(1, shake * 3) : 0, cx = Math.round(cam.x + sx), cy = Math.round(cam.y + sx / 2); backdrop(map.theme, cx, 640 - view.h - cam.y); g.save(); g.translate(-cx, -cy); g.drawImage(Art.terrain(map), 0, 0);
     if (map.w < view.w) { g.fillStyle = '#1a0a10'; g.fillRect(-900, 0, 900, 640); g.fillRect(map.w, 0, 900, 640); }
-    for (const p of map.portals) portal(p);
-    for (const [id, x] of npcsHere()) { const n = NPCS[id]; shadow(x, 560, 14); if (n.stone) spr(Art.stone(), x, 562); else spr(Art.person(n.look, Math.sin(time * 2 + x) > 0 ? 'stand0' : 'stand1'), x, 563, P.x < x ? -1 : 1, 2); tag(n.name, x, 566, '#ffe9a0'); const mk = npcMark(id); if (mk) { const y = 492 + Math.round(Math.sin(time * 4) * 3); text(mk, x, y, mk === '?' ? '#ffe45a' : '#ff8a3a', 24); } }
+    for (const p of ports()) portal(p);
+    for (const [id, x] of npcsHere()) { const n = NPCS[id]; shadow(x, 560, 14); if (n.stone) spr(Art.stone(), x, 562); else if (n.board) spr(Art.board(), x, 562); else spr(Art.person(n.look, Math.sin(time * 2 + x) > 0 ? 'stand0' : 'stand1'), x, 563, P.x < x ? -1 : 1, 2); tag(n.name, x, 566, '#ffe9a0'); const mk = npcMark(id); if (mk) { const y = 492 + Math.round(Math.sin(time * 4) * 3); text(mk, x, y, mk === '?' ? '#ffe45a' : '#ff8a3a', 24); } }
     for (const d of drops) { const y = d.y - 9 + (d.y >= d.fl ? Math.sin(time * 4 + d.x) * 2 : 0); if (d.t > 80 && time * 8 % 2 < 1) continue; const c = Art.icon(d.id); if (d.eq?.r) { g.globalAlpha = .45; g.fillStyle = d.eq.r > 1 ? '#ff8af0' : '#8ac8ff'; g.beginPath(); g.arc(d.x, y, 13, 0, 7); g.fill(); g.globalAlpha = 1; } g.drawImage(c, Math.round(d.x - 12), Math.round(y - 14)); }
     for (const z of zones) { g.globalAlpha = .28 + .2 * Math.sin(time * 26); g.fillStyle = '#ff2a2a'; g.fillRect(z.x - z.w / 2, 560 - z.h, z.w, z.h); g.globalAlpha = 1; g.fillStyle = '#ffdf5a'; g.fillRect(z.x - z.w / 2, 557, z.w, 3); }
-    mobs.forEach(drawMob); drawPlayer(); shots.forEach(drawShot); fx.forEach(drawFx); for (const n of nums) { g.globalAlpha = clamp((.85 - n.t) * 4, 0, 1); text(n.s, Math.round(n.x), Math.round(n.y - 26 * Math.sqrt(n.t)), n.c, n.z); g.globalAlpha = 1; }
+    mobs.forEach(drawMob); allies.forEach(drawAlly); drawPlayer(); shots.forEach(drawShot); fx.forEach(drawFx); for (const n of nums) { g.globalAlpha = clamp((.85 - n.t) * 4, 0, 1); text(n.s, Math.round(n.x), Math.round(n.y - 26 * Math.sqrt(n.t)), n.c, n.z); g.globalAlpha = 1; }
     hint(); g.restore(); weather(); minimap(); if (fade > 0) { g.globalAlpha = Math.min(1, fade); g.fillStyle = '#1b0d14'; g.fillRect(0, 0, view.w, view.h); g.globalAlpha = 1; }
     const b = mobs.find(m => m.d.boss && !m.dead); if (b) bossBar(b);
     if (banner) { const k = banner.t, a = clamp(Math.min(k * 3, (3.6 - k) * 2), 0, 1), y = Math.round(view.h * .4); g.globalAlpha = a; g.fillStyle = '#3d0f1ee8'; g.fillRect(0, y - 38, view.w, 62); g.fillStyle = '#f2c230'; g.fillRect(0, y - 38, view.w, 2); g.fillRect(0, y + 22, view.w, 2); text(banner.a, view.w / 2, y - 18, '#f2c230', 12, null); text(banner.b, view.w / 2, y + 8, '#fff', 24, null); g.globalAlpha = 1; }
@@ -319,12 +371,12 @@ const Game = (() => {
     c.forEach((k, i) => { g.globalAlpha = .5 + i * .15; g.fillStyle = k; g.beginPath(); g.ellipse(x, y - 32, 20 - i * 6 + Math.sin(time * 3 + i) * 1.5, 31 - i * 8, 0, 0, 7); g.fill(); }); g.globalAlpha = 1; if (!locked) for (let i = 0; i < 5; i++) { const a = (time * .6 + i / 5) % 1; g.fillStyle = '#fff'; g.fillRect(Math.round(x + Math.sin(i * 9 + time * 2) * 16), Math.round(y - a * 62), 2, 2); } tag(MAPS[p.to].name + (locked ? p.lv && S.lv < p.lv ? ` (레벨 ${p.lv})` : ' (잠김)' : ''), x, y - 84);
   }
   function hint() {
-    if (P.dead || P.rope || P.plat < 0) return; const po = map.portals.find(p => Math.abs(p.x - P.x) < 26 && Math.abs(p.y - P.y) < 8), n = npcsHere().find(([, x]) => Math.abs(x - P.x) < 44 && P.plat === 0); if (po || n) tag(po ? '↑ 이동' : '↑ 대화', P.x, P.y - 66, '#22161f', '#ffe45a');
-    else if (drops.some(d => d.id !== 'gold' && Math.abs(d.x - P.x) < 36 && Math.abs(d.y - P.y) < 44)) tag('Z 줍기', P.x, P.y - 66, '#22161f', '#ffe45a');
+    if (P.dead || P.rope || P.plat < 0) return; const u = useLabel(); if (u) tag(UI.isTouch() ? u : '↑ ' + u, P.x, P.y - 66, '#22161f', '#ffe45a');
+    else if (drops.some(d => d.id !== 'gold' && Math.abs(d.x - P.x) < 36 && Math.abs(d.y - P.y) < 44)) tag(UI.isTouch() ? '줍기' : 'Z 줍기', P.x, P.y - 66, '#22161f', '#ffe45a');
   }
   function drawMob(m) {
     const d = m.d, spd = d.boss ? 4 : 5; let f = Math.floor(m.t * spd) % 2, dy = 0, x = m.x; if (d.hop && m.go) dy = Math.abs(Math.sin(m.t * 6)) * d.hop; if (d.fly) dy = d.fly - (d.fly > 40 ? 10 : 4) + Math.sin(m.t * 3) * 5;
-    if (d.boss) { f = m.st === 'idle' ? (m.go ? f : 0) : m.st === 'rest' ? (m.last2 === 'slam' || m.last === 'leap' ? 3 : 0) : 2; if (m.st === 'wave' && m.stT < .1) f = 3; if (d.sc) f = f > 1 ? Math.floor(m.t * 14) % 2 : f; }
+    if (d.boss) { f = m.st === 'idle' ? (m.go ? f : 0) : m.st === 'rest' ? (/slam|stomp|breath/.test(m.last2) || m.last === 'leap' ? 3 : 0) : 2; if (m.st === 'wave' && m.stT < .1) f = 3; if (d.sc) f = f > 1 ? Math.floor(m.t * 14) % 2 : f; }
     let c = Art.mob(m.id, f); if (m.hit > .08) c = Art.white(c); shadow(m.x, m.gy, d.w * .5); if (m.dead) g.globalAlpha = Math.max(0, 1 - m.dead * 2); else if (m.born < .5) g.globalAlpha = m.born * 2; if (m.id === 'knight') g.globalAlpha *= .88;
     if (d.boss) { const k = d.sc || 1; g.save(); g.translate(Math.round(x), Math.round(m.y + (d.sc ? 2 : 4))); g.scale(m.dir * k, k); g.drawImage(c, m.id === 'boss' ? -72 : -c.width / 2, -c.height); g.restore(); } else spr(c, x, m.y + 2 - dy, m.dir); g.globalAlpha = 1;
     if (m.slow > 0) { g.fillStyle = '#9fe6ff'; for (let i = 0; i < 3; i++) g.fillRect(Math.round(m.x - 12 + i * 11), Math.round(m.y - 6 - (m.t * 20 + i * 9) % 20), 2, 2); }
@@ -353,15 +405,15 @@ const Game = (() => {
     else if (f.k === 'sword') { g.globalAlpha = 1 - k * k; R(f.x - 5, f.y - 72, 10, 72, '#c9bdb2'); R(f.x - 1, f.y - 72, 4, 72, '#fff'); R(f.x - 15, f.y - 78, 30, 6, '#d8a83a'); R(f.x - 3, f.y - 96, 6, 18, '#5a3322'); } g.globalAlpha = 1;
   }
   // 눈, 반딧불, 불티
-  const WEATHER = { snow: ['#ffffff', 26, 1, 46], swamp: ['#e6ff9a', -7, 2, 22], keep: ['#ffb04a', -30, 2, 24], void: ['#c58aff', -18, 2, 26] };
+  const WEATHER = { snow: ['#ffffff', 26, 1, 46], swamp: ['#e6ff9a', -7, 2, 22], keep: ['#ffb04a', -30, 2, 24], void: ['#c58aff', -18, 2, 26], sea: ['#e8f4f0', -8, 3, 18], star: ['#fff0c0', 14, 1, 40] };
   function weather() { const w = WEATHER[map.theme]; if (!w) return; g.fillStyle = w[0]; for (let i = 0; i < w[3]; i++) { const y = ((i * 97.3 + time * w[1] * (1 + i % 3 * .4) - cam.y * .6) % view.h + view.h) % view.h, x = ((i * 61.7 + Math.sin(time * .8 + i) * 16 - cam.x * .7) % view.w + view.w) % view.w; if (map.theme === 'swamp' && Math.sin(time * 2 + i * 3) < 0) continue; const s = i % 4 ? 1 : 2; g.fillRect(Math.round(x), Math.round(y), s, s); } }
   function minimap() {
-    const w = clamp(view.w * .2, 80, 140), k = w / map.w, h = Math.round(46), ox = 8, oy = 26, Y = y => oy + 4 + (y - 330) / 240 * (h - 8); g.fillStyle = '#3d1020d8'; g.fillRect(ox - 2, oy - 2, w + 4, h + 4); g.fillStyle = '#e9e6df'; for (const [x, y, pw] of map.plats) g.fillRect(ox + x * k, Y(y), pw * k, 2); for (const p of map.portals) { g.fillStyle = '#6fd0ff'; g.fillRect(ox + p.x * k - 2, Y(p.y) - 7, 4, 7); } for (const [id, x] of npcsHere()) { g.fillStyle = npcMark(id) ? '#ff8a3a' : '#8fe07a'; g.fillRect(ox + x * k - 1, Y(560) - 5, 3, 5); } for (const m of mobs) if (!m.dead) { g.fillStyle = '#ff5a5a'; g.fillRect(ox + m.x * k - 1, Y(m.y) - 3, 2, 3); } g.fillStyle = '#ffe45a'; g.fillRect(ox + P.x * k - 2, Y(P.y) - 5, 4, 5);
+    const w = clamp(view.w * .2, 80, 140), k = w / map.w, h = Math.round(46), ox = 8, oy = 26, Y = y => oy + 4 + (y - 330) / 240 * (h - 8); g.fillStyle = '#3d1020d8'; g.fillRect(ox - 2, oy - 2, w + 4, h + 4); g.fillStyle = '#e9e6df'; for (const [x, y, pw] of map.plats) g.fillRect(ox + x * k, Y(y), pw * k, 2); for (const p of ports()) { g.fillStyle = '#6fd0ff'; g.fillRect(ox + p.x * k - 2, Y(p.y) - 7, 4, 7); } for (const [id, x] of npcsHere()) { g.fillStyle = npcMark(id) ? '#ff8a3a' : '#8fe07a'; g.fillRect(ox + x * k - 1, Y(560) - 5, 3, 5); } for (const m of mobs) if (!m.dead) { g.fillStyle = '#ff5a5a'; g.fillRect(ox + m.x * k - 1, Y(m.y) - 3, 2, 3); } g.fillStyle = '#ffe45a'; g.fillRect(ox + P.x * k - 2, Y(P.y) - 5, 4, 5);
   }
   function bossBar(b) { const w = Math.min(320, view.w - 40), x = Math.round((view.w - w) / 2), y = 92; text(b.d.name, view.w / 2, y - 6, '#ffe45a', 14); g.fillStyle = '#22161f'; g.fillRect(x - 2, y - 2, w + 4, 12); g.fillStyle = '#5a1722'; g.fillRect(x, y, w, 8); g.fillStyle = b.hp / b.d.hp < .35 ? '#ff7a2a' : '#e0323c'; g.fillRect(x, y, w * b.hp / b.d.hp, 8); g.fillStyle = '#ffffff55'; g.fillRect(x, y, w * b.hp / b.d.hp, 2); }
   function title() { backdrop('town', time * 14, 0); const G = Math.round(view.h - 34), t = Art.terrain(MAPS.town); g.drawImage(t, 60, 300, view.w, 340, 0, G - 260, view.w, 340); }
 
   function init(c) { cv = c; g = c.getContext('2d'); resize(); new ResizeObserver(resize).observe(c.parentElement); let last = performance.now(), acc = 0; const loop = t => { const ft = t - last; slowT = ft > 26 && ft < 200 ? slowT + 1 : Math.max(0, slowT - .5); if (slowT > 90 && quality === 1 && view.s > 2) { quality = (view.s - 1) / view.s; resize(); } acc = Math.min(.1, acc + (t - last) / 1000); last = t; if (!Game.manual) while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; } draw(); UI.tick(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
-  return { init, step, draw, keys, pressed, store, save, valid, create, load, quit, stats, eqStat, equip, unequip, use, give, addStat, autoStat, addSkill, qAvail, qEnd, npcsHere, qCount, qGoal, qTotal, qReady, qAccept, qFinish, curQuest, respawn, enter, addExp, makeEquip, INV_MAX, dirty,
-    get S() { return S; }, get P() { return P; }, get mobs() { return mobs; }, get drops() { return drops; }, get zones() { return zones; }, get shots() { return shots; }, get map() { return map; }, get slot() { return slot; } };
+  return { init, step, draw, keys, pressed, store, save, valid, create, load, quit, stats, eqStat, equip, unequip, use, give, addStat, autoStat, addSkill, qAvail, qEnd, npcsHere, qCount, qGoal, qTotal, qReady, qAccept, qFinish, curQuest, respawn, enter, addExp, raidOpen, raidLv, raidTier, raidPay, raidStart, useLabel, makeEquip, INV_MAX, dirty,
+    get S() { return S; }, get raid() { return raid; }, get allies() { return allies; }, get P() { return P; }, get mobs() { return mobs; }, get drops() { return drops; }, get zones() { return zones; }, get shots() { return shots; }, get map() { return map; }, get slot() { return slot; } };
 })();
