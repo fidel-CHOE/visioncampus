@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id), KEY = 'forge-defense-v1';
 // 저장 규칙: KEY 이름은 바꾸지 않고, 새 기능은 cleanSave()에서 빈칸을 채워 예전 기록을 이어 갑니다.
 // 앱을 열 때 마지막 정상 저장을 백업해 두고, 본 저장이 깨지면 백업으로 되돌립니다.
 { const read = k => { try { const o = JSON.parse(localStorage.getItem(k)); return o && Array.isArray(o.weapons) ? o : null; } catch { return null; } }, main = read(KEY);
-  if (main && !(main.v >= 3)) try { localStorage.setItem(KEY + '-v2', JSON.stringify(main)); } catch { /* 저장이 막힌 브라우저 */ } // 규칙이 바뀌기 전 기록은 따로 보관
+  if (main && !(main.v >= 4)) try { localStorage.setItem(KEY + (main.v >= 3 ? '-v3' : '-v2'), JSON.stringify(main)); } catch { /* 저장이 막힌 브라우저 */ } // 규칙이 바뀌기 전 기록은 따로 보관
   if (main) try { localStorage.setItem(KEY + '-backup', JSON.stringify(main)); } catch { /* 저장이 막힌 브라우저 */ }
   S = cleanSave(main || read(KEY + '-backup')); }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* 저장 공간이 막힌 브라우저 */ } if (typeof cloudTouch === 'function') cloudTouch(); };
@@ -21,15 +21,16 @@ addEventListener('pointerdown', () => { try { ac = ac || new AudioContext(); ac.
 let toastT; function toast(s, big) { $('toast').textContent = s; $('toast').className = 'on' + (big ? ' big' : ''); clearTimeout(toastT); toastT = setTimeout(() => $('toast').className = '', big ? 2600 : 1900); }
 const mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 const img = (k, a, b) => `<img src="${icon(k, a, b)}" alt="">`;
-const goldChip = () => `<span class="gold" title="골드">${img('coin')}${S.gold}</span>`;
+const inRun = () => !!G && !G.over;
+const goldChip = () => `<span class="gold" title="${inRun() ? '이번 판 골드' : '저금한 골드'}">${img('coin')}${inRun() ? S.cash : '저금 ' + S.gold}</span>`;
 const oreChips = (arr, all) => arr.map((n, i) => all || n ? `<span title="${TIERS[i].n}">${img('ore', i)}${n}</span>` : '').join('');
 
 // ───────── 첫 화면
 const maps = {}; 
 function home() {
-  G = null; Object.assign(S, newRun(0)); UI.build = UI.sel = null; $('hud').hidden = true; $('home').hidden = false; closeModal(); save();
+  if (inRun()) bank(); G = null; Object.assign(S, newRun(0)); UI.build = UI.sel = null; $('hud').hidden = true; $('home').hidden = false; closeModal(); save();
   $('diffs').innerHTML = DIFFS.map((d, i) => `<button data-i="${i}" aria-pressed="${S.diff === i}">${d.n}<small>${d.d}</small></button>`).join('');
-  $('homeOres').innerHTML = goldChip() + `<span title="곡괭이">${img('pick', S.pick)}${TIERS[S.pick].n} 곡괭이</span>` + Object.keys(WEAPONS).filter(k => mastLv(k)).map(k => `<span title="숙련도">${img('weapon', k, 3)}${mastLv(k)}단계</span>`).join(''); $('bMute').textContent = S.mute ? '소리 켜기' : '소리 끄기';
+  $('homeOres').innerHTML = goldChip() + Object.keys(WEAPONS).filter(k => mastLv(k)).map(k => `<span title="숙련도">${img('weapon', k, 3)}숙련 ${mastLv(k)}</span>`).join(''); $('bMute').textContent = S.mute ? '소리 켜기' : '소리 끄기';
   $('stages').innerHTML = STAGES.map((s, i) => { const k = S.stars[i + '-' + S.diff] || 0, nk = [1, 2, 4].filter(b => k & b).length, lock = i >= S.open; maps[i] = maps[i] || buildBg(i, 0.24, 0).toDataURL('image/jpeg', 0.8); return `<button data-i="${i}" class="${lock ? 'lock' : ''}" ${lock ? 'disabled' : ''}><img class="map" src="${maps[i]}" alt=""><div><h3>${i + 1}. ${s.n}<span class="star" title="클리어, 안 쓰러지기, 제한 시간" aria-label="별 ${nk}개">${lock ? '' : [1, 2, 4].map(b => k & b ? '★' : '☆').join('')}</span></h3><p>${lock ? '앞 스테이지를 깨면 열려요' : s.gd}</p></div></button>`; }).join('');
   drawPoster(); if (typeof cloudHome === 'function') cloudHome();
 }
@@ -50,8 +51,8 @@ async function full() {
 document.addEventListener('fullscreenchange', () => { for (const id of ['homeFull', 'hudFull']) $(id).setAttribute('aria-pressed', !!document.fullscreenElement); resize(); if (!G) drawPoster(); });
 
 function play(i) {
-  closeModal(); $('home').hidden = true; $('hud').hidden = false; startStage(i); bg = buildBg(i, Math.min(1.5, Math.max(1, DPR)));
-  UI.build = UI.sel = null; UI.mat = bestMat(); resize(); camera(true); hudKey = ''; drawBar(); toast(STAGES[i].n + '   ' + STAGES[i].gd);
+  closeModal(); $('home').hidden = true; $('hud').hidden = false; startStage(i); F.t = 'dagger'; F.kind = 'weapon'; bg = buildBg(i, Math.min(1.5, Math.max(1, DPR)));
+  UI.build = UI.sel = null; UI.mat = bestMat(); resize(); camera(true); hudKey = ''; drawBar(); toast(STAGES[i].n + '   ' + STAGES[i].gd); setTimeout((g => () => { if (G === g && !S.weapons.length && !modalOpen()) toast('먼저 대장간에서 단검을 만드세요!'); })(G), 2300);
   for (const k in keys) keys[k] = false; if (!S.help) { S.help = true; help(); }
 }
 const bestMat = () => { for (let m = 6; m >= 0; m--) if (S.ore[m] >= 10) return m; return 0; };
@@ -62,13 +63,13 @@ function closeModal() { $('modal').hidden = true; $('box').innerHTML = ''; ham =
 const modalOpen = () => !$('modal').hidden;
 function help() {
   modal(`<h2>조작법</h2><div class="keys">${(UI.touch ? [['이동', '화면 왼쪽을 누르고 끌기'], ['공격', '오른쪽 큰 버튼 (가까운 적 자동 조준)'], ['채굴', '광맥 옆에 서 있으면 자동'], ['타워', '아래에서 고른 뒤 땅을 누르기'], ['타워 강화', '지은 타워를 누르기'], ['재료 바꾸기', '맨 왼쪽 재료 칸 누르기']] : [['이동', 'WASD 또는 방향키'], ['공격', '마우스로 조준, 왼쪽 버튼 누르고 있기'], ['채굴', '광맥 옆에 서 있으면 자동'], ['필살기 / 구르기', 'Q / 스페이스'], ['무기 교체', 'R'], ['타워', '숫자 1~6, 땅 클릭 (우클릭 취소)'], ['타워 재료 바꾸기', 'Tab'], ['타워 강화', '지은 타워 클릭'], ['대장간', '건물 옆에서 E'], ['웨이브 바로 시작', 'F']]).map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('')}</div>
-  <p class="note">좋은 광물일수록 타워와 무기가 강해져요. 돌보다 단단한 광물은 <b>대장간에서 곡괭이를 강화</b>해야 캘 수 있어요.</p><p class="note" style="margin-top:6px"><b>무기, 방어구, 광물은 스테이지마다 새로 시작</b>해요. 나무 단검으로 시작해 캐면서 티어를 올리세요. 골드, 설계도, 곡괭이, 숙련도는 계속 남아요.</p><p class="note" style="margin-top:6px"><b>몬스터를 잡으면 골드가 떨어져요.</b> 가까이 가면 주워져요. 직접 잡으면 1.5배! 골드로 상점에서 <b>설계도</b>를 한 장 사면 그 무기를 모든 티어까지 만들 수 있어요. 다음 웨이브를 일찍 부르면 골드를 더 받아요.</p><div class="row" style="margin-top:14px"><button class="go" data-x>시작하기</button></div>`, true);
+  <p class="note">좋은 광물일수록 타워와 무기가 강해져요. 돌보다 단단한 광물은 <b>대장간에서 곡괭이를 강화</b>해야 캘 수 있어요.</p><p class="note" style="margin-top:6px"><b>스테이지마다 처음부터 시작</b>해요. 가진 단검 설계도로 대장간에서 단검을 만들고, 광물을 캐고 몬스터를 잡아 더 좋은 설계도와 곡괭이를 사세요. 숙련도와 타워 강화는 계속 남아요.</p><p class="note" style="margin-top:6px"><b>몬스터를 잡으면 골드가 떨어져요.</b> 가까이 가면 주워져요. 직접 잡으면 1.5배! 골드로 상점에서 <b>설계도</b>를 사면 그 스테이지에서 모든 티어까지 만들 수 있어요. 판이 끝나고 남은 골드는 저금돼서 타워 강화에 써요. 다음 웨이브를 일찍 부르면 골드를 더 받아요.</p><div class="row" style="margin-top:14px"><button class="go" data-x>시작하기</button></div>`, true);
 }
-function pauseUI() { modal(`<h2>일시정지</h2><p class="note">나가면 이번 판의 무기, 방어구, 광물, 타워는 사라져요. 골드, 설계도, 곡괭이, 숙련도는 남아요.</p><div class="row" style="margin-top:14px"><button class="go" data-x>계속하기</button><button data-full>전체화면</button><button data-help>조작법</button><button data-mute>${S.mute ? '소리 켜기' : '소리 끄기'}</button><button data-home>스테이지 선택으로</button></div>`, true); }
+function pauseUI() { modal(`<h2>일시정지</h2><p class="note">나가면 이번 판의 설계도, 장비, 광물, 타워는 사라져요. 남은 골드는 저금되고 숙련도도 남아요.</p><div class="row" style="margin-top:14px"><button class="go" data-x>계속하기</button><button data-full>전체화면</button><button data-help>조작법</button><button data-mute>${S.mute ? '소리 켜기' : '소리 끄기'}</button><button data-home>스테이지 선택으로</button></div>`, true); }
 hooks = {
   sfx, toast, change: () => { save(); },
   perk(c) { modal(`<h2>능력 하나를 골라요</h2><div class="cards">${c.map((p, i) => `<button data-perk="${i}"><h3>${p.n}</h3>${p.d}</button>`).join('')}</div>`); UI.perks = c; sfx('perk'); },
-  end(win) { save(); UI.build = UI.sel = null; $('panel').hidden = true; const g = G; setTimeout(() => { if (G !== g) return; modal(`<div class="end"><h2>${win ? (g.i === 9 ? '공허의 군주를 쓰러뜨렸다!' : g.st.n + ' 클리어!') : '기지가 무너졌다'}</h2>${win ? `<div class="star">${[1, 2, 4].map(b => g.mask & b ? '★' : '☆').join('')}</div><ul class="goals">${[[1, '스테이지 클리어'], [2, '한 번도 안 쓰러지기'], [4, `${mmss(g.par)} 안에 깨기 (이번 ${mmss(g.t)})`]].map(([b, n]) => `<li class="${g.mask & b ? 'on' : ''}">${g.mask & b ? '★' : '☆'} ${n}${g.fresh & b ? ' <b>새로 얻음</b>' : ''}</li>`).join('')}</ul>` : '<p class="note">모은 골드와 숙련도는 남아요. 상점에서 설계도나 타워 강화를 사고 다시 도전!</p>'}<p>처치 ${g.kills}마리, 최고 콤보 ${g.best}</p><p class="note" style="margin-top:10px">이번에 얻은 보상</p><div class="ores"><span class="gold">${img('coin')}${g.gold}</span>${oreChips(g.got)}</div><div class="row">${win && g.i < 9 ? `<button class="go" data-play="${g.i + 1}">다음 스테이지</button>` : ''}<button data-shop>상점</button><button ${win ? '' : 'class="go"'} data-play="${g.i}">다시 하기</button><button data-home>스테이지 선택</button></div></div>`, true); }, 900); },
+  end(win) { save(); UI.build = UI.sel = null; $('panel').hidden = true; const g = G; setTimeout(() => { if (G !== g) return; modal(`<div class="end"><h2>${win ? (g.i === 9 ? '공허의 군주를 쓰러뜨렸다!' : g.st.n + ' 클리어!') : '기지가 무너졌다'}</h2>${win ? `<div class="star">${[1, 2, 4].map(b => g.mask & b ? '★' : '☆').join('')}</div><ul class="goals">${[[1, '스테이지 클리어'], [2, '한 번도 안 쓰러지기'], [4, `${mmss(g.par)} 안에 깨기 (이번 ${mmss(g.t)})`]].map(([b, n]) => `<li class="${g.mask & b ? 'on' : ''}">${g.mask & b ? '★' : '☆'} ${n}${g.fresh & b ? ' <b>새로 얻음</b>' : ''}</li>`).join('')}</ul>` : '<p class="note">남은 골드는 저금됐어요. 타워를 강화하고 다시 도전!</p>'}<p>처치 ${g.kills}마리, 최고 콤보 ${g.best}</p><p class="note" style="margin-top:10px">이번에 얻은 보상</p><div class="ores"><span class="gold">${img('coin')}${g.gold}</span>${oreChips(g.got)}</div><p class="note">쓰고 남은 골드 저금 +${g.saved} (모두 ${S.gold})</p><div class="row">${win && g.i < 9 ? `<button class="go" data-play="${g.i + 1}">다음 스테이지</button>` : ''}<button data-shop>타워 강화</button><button ${win ? '' : 'class="go"'} data-play="${g.i}">다시 하기</button><button data-home>스테이지 선택</button></div></div>`, true); }, 900); },
 };
 $('box').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
@@ -81,21 +82,21 @@ const F = { t: 'dagger', tab: 'make', msg: '', kind: 'weapon', ak: 'chest' };
 function statRows(w) { const s = weaponStat(w), row = (n, v, k, tx) => `<span>${n}</span><i><u style="width:${clamp(k, 0.03, 1) * 100}%"></u></i><b>${tx}</b>`; return `<div class="st">${row('공격력', 0, Math.sqrt(s.atk / 900), s.atk.toFixed(s.atk < 100 ? 1 : 0))}${row('공격 속도', 0, s.rate / 5, s.rate.toFixed(2))}${row('초당 피해', 0, Math.sqrt(s.atk * s.rate / 1100), Math.round(s.atk * s.rate))}</div>`; }
 const traits = w => [w.m, w.a].filter((i, k, a) => i >= 0 && a.indexOf(i) === k).map(i => `<b>${TIERS[i].trait}</b> ${TIERS[i].td}`).join('<br>');
 const chip = (t, n) => `<span class="${S.ore[t] < n ? 'no' : ''}">${img('ore', t)}${TIERS[t].n} ${S.ore[t]}/${n}</span>`;
-const costRow = k => { const m = nextTier(k); return `<div class="need">${needs(k, m).map(([t, n]) => chip(t, n)).join('')}${FEE[m] ? `<span class="${S.gold < FEE[m] ? 'no' : ''}">${img('coin')}${FEE[m]}</span>` : ''}</div>`; };
-const ladder = k => { const o = ownOf(k), m = o ? o.m : -1; return `<div class="ladder">${TIERS.map((t, i) => `<div class="${i <= m ? 'done' : i === m + 1 ? 'next' : ''}">${img(Object.hasOwn(ARMORS, k) ? 'armor' : 'weapon', k, i)}<span>${t.n}</span></div>`).join('')}</div>`; };
+const costRow = k => { const m = nextTier(k); return `<div class="need">${needs(k, m).map(([t, n]) => chip(t, n)).join('')}${FEE[m] ? `<span class="${S.cash < FEE[m] ? 'no' : ''}">${img('coin')}${FEE[m]}</span>` : ''}</div>`; };
+const ladder = k => { const o = ownOf(k), m = o ? o.m : -1; return `<div class="ladder">${TIERS.map((t, i) => `<div class="${i <= m ? 'done' : i === nextTier(k) ? 'next' : ''}">${img(Object.hasOwn(ARMORS, k) ? 'armor' : 'weapon', k, i)}<span>${t.n}</span></div>`).join('')}</div>`; };
 function makeBtn(k) { // 만들기나 티어 올리기 버튼
   const m = nextTier(k), n = (WEAPONS[k] || ARMORS[k]).n;
-  if (!hasBp(k)) return `<button class="go" data-goshop="${k}">상점에서 설계도 보기</button><p class="note">설계도 한 장이면 모든 티어를 만들 수 있어요.</p>`;
+  if (!hasBp(k)) return `<button class="go" data-goshop="${k}">상점에서 설계도 보기</button><p class="note">사면 이 스테이지에서 모든 티어를 만들 수 있어요.</p>`;
   if (m > 6) return '<p class="note" style="text-align:center">최고 티어예요!</p>';
-  return `${costRow(k)}<button class="go" id="mgo" ${canMake(k) ? '' : 'disabled'}>${m ? TIERS[m].n + '로 티어 올리기' : TIERS[0].n + ' ' + n + ' 만들기'}</button><p class="note">${canMake(k) ? '망치질을 잘하면 등급이 올라요. 등급은 떨어지지 않아요.' : '빨간색으로 표시된 것이 부족해요.'}</p>`;
+  return `${costRow(k)}<button class="go" id="mgo" ${canMake(k) ? '' : 'disabled'}>${ownOf(k) ? TIERS[m].n + '로 티어 올리기' : TIERS[m].n + ' ' + n + ' 만들기'}</button><p class="note">${canMake(k) ? '망치질을 잘하면 등급이 올라요. 등급은 떨어지지 않아요.' : '빨간색으로 표시된 것이 부족해요.'}</p>`;
 }
 function forgeUI(tab) {
-  F.tab = tab || F.tab; const run = G && !G.over; if (!run) F.tab = 'shop';
+  F.tab = tab || F.tab; const run = inRun(); if (!run) F.tab = 'shop';
   const tabs = run ? `<div class="tabs">${[['make', '무기'], ['armor', '방어구'], ['pick', '곡괭이'], ['shop', '상점']].map(([k, n]) => `<button data-tab="${k}" aria-pressed="${F.tab === k}">${n}</button>`).join('')}</div>` : '';
-  let h = `<div class="hd"><h2>${F.tab === 'shop' ? '상점' : '대장간'}</h2><button data-x>닫기</button></div><div class="ores" style="margin-bottom:12px">${goldChip()}${run ? oreChips(S.ore, true) : ''}</div>${tabs}`;
+  let h = `<div class="hd"><h2>${!run ? '타워 강화' : F.tab === 'shop' ? '상점' : '대장간'}</h2><button data-x>닫기</button></div><div class="ores" style="margin-bottom:12px">${goldChip()}${run ? oreChips(S.ore, true) : ''}</div>${tabs}${run ? `<div class="bag"><b>내 설계도</b>${S.bp.map(id => `<span title="${(WEAPONS[id] || ARMORS[id] || TOWERS[id]).n} 설계도">${img(bpInfo(id).kind, id, id === 'dagger' || id === 'arrow' ? 0 : 3)}</span>`).join('')}</div>` : ''}`;
   if (F.tab === 'shop') h += shopHtml(); else if (F.tab === 'armor') h += armorHtml(); else if (F.tab === 'make') h += weaponHtml(); else {
     const t = S.pick + 1, max = S.pick >= 6;
-    h += `<p class="note" style="margin-bottom:10px">곡괭이는 다음 스테이지에도 계속 남아요.</p><div class="forge"><div class="prev">${img('pick', S.pick)}<h3>${TIERS[S.pick].n} 곡괭이</h3><p class="note" style="text-align:center">${TIERS[Math.min(6, S.pick + 1)].n}까지 캘 수 있음</p></div>${max ? '<div class="prev"><h3>최고 단계!</h3></div>' : `<div class="prev">${img('pick', t)}<h3>${TIERS[t].n} 곡괭이</h3><p class="note" style="text-align:center">${t < 6 ? TIERS[t + 1].n + '까지 캘 수 있고, ' : ''}채굴 힘 증가</p><button class="go" id="pgo" ${S.ore[t] < pickCost() ? 'disabled' : ''}>${TIERS[t].n} ${pickCost()}개로 만들기</button><p class="note" style="margin-top:8px">지금 ${S.ore[t]}개 있어요</p></div>`}</div>`;
+    h += `<p class="note" style="margin-bottom:10px">곡괭이도 스테이지마다 나무 곡괭이로 시작해요. 좋은 광물을 캐려면 새로 사야 해요.</p><div class="forge"><div class="prev">${img('pick', S.pick)}<h3>${TIERS[S.pick].n} 곡괭이</h3><p class="note" style="text-align:center">${TIERS[Math.min(6, S.pick + 1)].n}까지 캘 수 있음</p></div>${max ? '<div class="prev"><h3>최고 단계!</h3></div>' : `<div class="prev">${img('pick', t)}<h3>${TIERS[t].n} 곡괭이</h3><p class="note" style="text-align:center">${t < 6 ? TIERS[t + 1].n + '까지 캘 수 있고, ' : ''}채굴 힘 증가</p><button class="go" id="pgo" ${S.ore[t] < pickCost() || S.cash < pickGold() ? 'disabled' : ''}>${TIERS[t].n} 곡괭이 사기</button><div class="need" style="justify-content:center">${chip(t, pickCost())}<span class="${S.cash < pickGold() ? 'no' : ''}">${img('coin')}${pickGold()}</span></div></div>`}</div>`;
   }
   const y = $('box').scrollTop; modal(h); $('box').scrollTop = y;
   $('box').querySelectorAll('[data-tab],[data-t],[data-a],[data-eq],[data-enh],[data-kind],[data-buy],[data-tup],[data-goshop],[data-goforge],[data-ak]').forEach(b => b.onclick = ev => {
@@ -114,7 +115,7 @@ function forgeUI(tab) {
   if ($('pgo')) $('pgo').onclick = ev => { ev.stopPropagation(); if (upPick()) { sfx('clang'); save(); forgeUI(); } };
 }
 function weaponHtml() {
-  const k = F.t, W0 = WEAPONS[k], i = S.weapons.findIndex(w => w.t === k), o = S.weapons[i], show = o || { t: k, m: 0, g: 0, e: 0, a: -1 }, l = mastLv(k), sl = o ? S.eq.map((e, n) => e === i ? n + 1 : 0).filter(Boolean) : [];
+  const k = F.t, W0 = WEAPONS[k], i = S.weapons.findIndex(w => w.t === k), o = S.weapons[i], show = o || { t: k, m: Math.min(6, nextTier(k)), g: 0, e: 0, a: -1 }, l = mastLv(k), sl = o ? S.eq.map((e, n) => e === i ? n + 1 : 0).filter(Boolean) : [];
   const extra = o ? `<div class="row" style="margin-top:10px">${[0, 1].map(n => `<button data-eq="${n},${i}" ${sl.includes(n + 1) ? 'disabled' : ''}>${n + 1}번${sl.includes(n + 1) ? ' 장착 중' : '에 장착'}</button>`).join('')}<button data-enh="${i}" ${o.e >= 10 || S.ore[o.m] < enhCost(o) ? 'disabled' : ''}>${o.e >= 10 ? '최대 강화' : `강화 ${Math.round(ENH[o.e] * 100)}% (${TIERS[o.m].n} ${enhCost(o)})`}</button></div><p class="note" style="min-height:22px">${F.msg}</p>
     <p>특수 능력 추가 <span class="note">재료 6개, 하나만 가능</span></p><div class="pickr">${TIERS.map((x, n) => n === o.m ? '' : `<button data-a="${n}" aria-pressed="${o.a === n}" ${S.ore[n] < 6 && o.a !== n ? 'disabled' : ''} title="${x.td}">${img('ore', n)}${x.trait}<small>${S.ore[n]}개</small></button>`).join('')}</div>` : '';
   return `<div class="pickr">${Object.entries(WEAPONS).map(([t, x]) => { const w = ownOf(t); return `<button data-t="${t}" class="${hasBp(t) ? '' : 'lock'}" aria-pressed="${k === t}">${img('weapon', t, w ? w.m : 0)}${x.n}<small>${w ? TIERS[w.m].n : hasBp(t) ? '만들 수 있음' : '설계도 없음'}</small></button>`; }).join('')}</div>${ladder(k)}
@@ -126,16 +127,16 @@ function armorHtml() {
   <div class="forge"><div class="prev">${img('armor', k, o ? o.m : 0)}<h3>${o ? `${GRADES[o.g].n} ${TIERS[o.m].n} ${x.n}` : x.n}</h3><p style="text-align:center">${o ? x.f(armorVal(k)) : x.d}</p>${m <= 6 ? `<p class="note" style="text-align:center">다음 티어: ${x.f(armorVal(k, { m, g: o ? o.g : 0 }))}</p>` : ''}</div><div>${makeBtn(k)}<p class="note" style="margin-top:10px"><b>세트 효과</b> 3부위를 같은 재료로 맞추면 최대 체력 +15%, 골드 +15%. ${armorSet() ? '<b style="color:var(--mint)">지금 적용 중!</b>' : ''}</p></div></div>`;
 }
 function shopHtml() {
-  const buy = (attr, c) => `<button class="buy" ${attr} ${S.gold < c ? 'disabled' : ''}>${img('coin')}${c}${S.gold < c ? ` (${c - S.gold} 부족)` : ' 구매'}</button>`, run = G && !G.over;
-  const kinds = [['weapon', '무기 설계도'], ['armor', '방어구 설계도'], ['tower', '타워 설계도'], ['tup', '타워 강화']].map(([k, n]) => `<button data-kind="${k}" aria-pressed="${F.kind === k}">${n}</button>`).join('');
+  const run = inRun(), have = run ? S.cash : S.gold, buy = (attr, c) => `<button class="buy" ${attr} ${have < c ? 'disabled' : ''}>${img('coin')}${c}${have < c ? ` (${c - have} 부족)` : ' 구매'}</button>`;
+  const kinds = [['weapon', '무기 설계도'], ['armor', '방어구 설계도'], ['tower', '타워 설계도']].map(([k, n]) => `<button data-kind="${k}" aria-pressed="${F.kind === k}">${n}</button>`).join('');
   const card = (id, pic, x, sub) => `<article class="${hasBp(id) ? 'own' : ''}">${pic}<div><h3>${x.n}</h3><p>${x.d}</p></div><div class="need">${sub}</div>${!hasBp(id) ? buy(`data-buy="${id}"`, bpInfo(id).price) : run && bpInfo(id).kind !== 'tower' ? `<button data-goforge="${id}">보유 중, 만들러 가기</button>` : '<button disabled>보유 중</button>'}</article>`;
-  let list, note = '설계도는 종류마다 한 장이면 돼요. 스테이지 안에서 재료를 캐서 티어를 올리세요.';
-  if (F.kind === 'weapon') list = Object.entries(WEAPONS).map(([k, x]) => card(k, img('weapon', k, 3), x, `<span>공격 ${x.atk}, 속도 ${x.rate}</span><span>숙련도 ${mastLv(k)}단계</span><span>필살기: ${x.skill}</span>`));
+  let list, note = '설계도는 이 스테이지에서만 쓸 수 있어요. 새로 산 장비는 지금 가진 가장 좋은 무기의 티어부터 만들 수 있어요.';
+  if (!run) { note = '저금한 골드로 타워를 영구히 강화해요. 모든 스테이지에 계속 적용되고, 단계마다 위력이 6%씩 올라가요.';
+    list = Object.entries(TOWERS).map(([k, x]) => { const l = S.tup[k] || 0; return `<article>${img('tower', k, Math.min(6, Math.ceil(l * 0.6)))}<div><h3>${x.n} ${l}단계</h3><p>${k === 'drill' ? '채굴 속도' : '공격력'} +${Math.round(l * TUP.up * 100)}%</p></div><div class="pips">${Array.from({ length: TUP.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div>${l >= TUP.max ? '<button disabled>최고 단계</button>' : buy(`data-tup="${k}"`, TUP.cost(k, l))}</article>`; }); }
+  else if (F.kind === 'weapon') list = Object.entries(WEAPONS).map(([k, x]) => card(k, img('weapon', k, 3), x, `<span>공격 ${x.atk}, 속도 ${x.rate}</span><span>숙련도 ${mastLv(k)}단계</span><span>필살기: ${x.skill}</span>`));
   else if (F.kind === 'armor') list = Object.entries(ARMORS).map(([k, x]) => card(k, img('armor', k, 3), x, `<span>${x.f(x.v[0])}부터 ${x.f(x.v[6]).split(' ').pop()}까지</span>`));
   else if (F.kind === 'tower') list = Object.entries(TOWERS).map(([k, x]) => card(k, img('tower', k, 2), x, `<span>짓는 데 광물 ${x.cost}개부터</span>`));
-  else { note = '타워 강화는 모든 스테이지에 계속 적용돼요. 단계마다 위력이 6%씩 올라가요.';
-    list = Object.entries(TOWERS).map(([k, x]) => { const l = S.tup[k] || 0; return `<article>${img('tower', k, Math.min(6, Math.ceil(l * 0.6)))}<div><h3>${x.n} ${l}단계</h3><p>${k === 'drill' ? '채굴 속도' : '공격력'} +${Math.round(l * TUP.up * 100)}%</p></div><div class="pips">${Array.from({ length: TUP.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div>${!hasBp(k) ? '<button disabled>설계도가 필요해요</button>' : l >= TUP.max ? '<button disabled>최고 단계</button>' : buy(`data-tup="${k}"`, TUP.cost(k, l))}</article>`; }); }
-  return `<p class="note" style="margin-bottom:10px">${note}</p><div class="tabs">${kinds}</div><div class="shop">${list.join('')}</div>`;
+  return `<p class="note" style="margin-bottom:10px">${note}</p>${run ? `<div class="tabs">${kinds}</div>` : ''}<div class="shop">${list.join('')}</div>`;
 }
 
 // 망치질 미니게임: 무기 3번, 방어구 2번. 노란 칸 = 완벽
@@ -183,18 +184,18 @@ function drawBar() {
 }
 function hud() {
   const P = G.P, boss = G.en.find(e => e.boss);
-  const key = [S.ore, S.gold, S.bp.length, UI.mat, UI.build, G.tw.length, G.pk.cost, G.core, G.wave, G.queue.length > 0, Math.ceil(G.next), Math.floor(G.t), S.pick, G.combo, S.eq, P.slot].join('|');
+  const key = [S.ore, S.cash, S.weapons.length, S.bp.length, UI.mat, UI.build, G.tw.length, G.pk.cost, G.core, G.wave, G.queue.length > 0, Math.ceil(G.next), Math.floor(G.t), S.pick, G.combo, S.eq, P.slot].join('|');
   if (key !== hudKey) {
     hudKey = key; $('coreN').textContent = G.core; $('coreB').style.width = G.core / G.coreMax * 100 + '%'; $('coreB').style.background = G.core > 10 ? '' : G.core > 5 ? '#ffc64a' : '#ff5a5a';
     $('wave').textContent = `웨이브 ${G.wave}/${G.waves}`; const can = !G.queue.length && G.wave < G.waves; $('next').hidden = !can; $('next').innerHTML = `${G.wave ? '다음' : '시작'} ${Math.ceil(G.next)}초 ${G.next > 1 ? `<span>${img('coin')}+${earlyGold()}</span>` : ''}`;
     $('ores').innerHTML = `<span title="제한 시간 별" class="${G.t > G.par ? 'late' : ''}">★ ${mmss(G.t)} / ${mmss(G.par)}</span>` + goldChip() + S.ore.map((n, i) => n || G.st.ore[i] ? `<span title="${TIERS[i].n}">${img('ore', i)}${n}</span>` : '').join(''); drawBar(); if (UI.sel) panel();
     $('combo').innerHTML = G.combo > 2 ? `${G.combo} 콤보<small>공격력 +${Math.min(30, G.combo)}%</small>` : '';
-    const w = curWeapon(), o = S.weapons[S.eq[1 - P.slot]] || w; $('bSkill').querySelector('img').src = icon('weapon', w.t, w.m); $('bSkill').querySelector('span').textContent = UI.touch ? '필살기' : 'Q 필살기'; $('bSkill').title = WEAPONS[w.t].skill; $('bSwap').querySelector('img').src = icon('weapon', o.t, o.m); $('bSwap').querySelector('span').textContent = UI.touch ? '교체' : 'R 교체'; $('bDash').querySelector('span').textContent = UI.touch ? '구르기' : '구르기 (스페이스)';
+    const w = curWeapon(), o = S.weapons[S.eq[1 - P.slot]] || w; $('bSkill').hidden = !w; $('bAtk').classList.toggle('off', !w); if (w) { $('bSkill').querySelector('img').src = icon('weapon', w.t, w.m); $('bSkill').querySelector('span').textContent = UI.touch ? '필살기' : 'Q 필살기'; $('bSkill').title = WEAPONS[w.t].skill; $('bSwap').querySelector('img').src = icon('weapon', o.t, o.m); } $('bSwap').querySelector('span').textContent = UI.touch ? '교체' : 'R 교체'; $('bDash').querySelector('span').textContent = UI.touch ? '구르기' : '구르기 (스페이스)';
   }
   $('bSkill').querySelector('u').style.height = P.skill / (P.skillT || 9) * 100 + '%'; $('bDash').querySelector('u').style.height = P.dash / 1.6 * 100 + '%';
   $('boss').hidden = !boss; if (boss) { $('boss').firstChild.textContent = boss.m.n; $('boss').querySelector('u').style.width = boss.hp / boss.max * 100 + '%'; }
   $('bSwap').hidden = S.eq[0] === S.eq[1];
-  if (!G.tip && S.gold >= BP.sword && S.bp.length <= 2) { G.tip = 1; toast('골드가 모였어요! 대장간에서 설계도를 살 수 있어요'); }
+  if (!G.tip && S.cash >= priced(BP.sword) && S.bp.length <= 2) { G.tip = 1; toast('골드가 모였어요! 대장간에서 설계도를 살 수 있어요'); }
   $('bUse').hidden = !(UI.touch && dist(P, G.forge) < 85 && !UI.build);
 }
 function panel() {
@@ -241,7 +242,7 @@ addEventListener('pointermove', e => {
 const up = e => { if (e.pointerId === stick.id) { stick.id = null; stick.dx = stick.dy = 0; $('stick').hidden = true; } if (e.pointerType === 'mouse') mouse.down = false; }; addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('contextmenu', e => { if (e.target === cv || UI.touch) e.preventDefault(); });
 function aim() {
   if (!UI.touch) { const w = toWorld(mouse.x, mouse.y); G.in.aim = Math.atan2(w.y - G.P.y, w.x - G.P.x); return; }
-  let b = null, bd = Math.max(230, weaponStat(curWeapon()).range * 1.1); for (const e of G.en) { const d = dist(e, G.P); if (d < bd) { bd = d; b = e; } } G.in.aim = b ? Math.atan2(b.y - G.P.y, b.x - G.P.x) : G.P.face;
+  let b = null, bd = Math.max(230, curWeapon() ? weaponStat(curWeapon()).range * 1.1 : 0); for (const e of G.en) { const d = dist(e, G.P); if (d < bd) { bd = d; b = e; } } G.in.aim = b ? Math.atan2(b.y - G.P.y, b.x - G.P.x) : G.P.face;
 }
 function input() {
   const k = (...a) => a.some(x => keys[x]) ? 1 : 0; G.in.x = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + stick.dx; G.in.y = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp') + stick.dy; aim(); G.in.fire = UI.touch ? atkBtn : mouse.down; const w = toWorld(mouse.x, mouse.y); ghost.x = w.x; ghost.y = w.y;

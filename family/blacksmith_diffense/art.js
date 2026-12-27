@@ -49,7 +49,7 @@ function drawHero(c, o) { // o: walk, face, swing(0~1), weapon, pick, mining, t,
   // 무기는 바라보는 방향으로
   c.save(); c.translate(f * 6, -1); let a = o.face; const k = o.swing || 0;
   if (o.mining) { c.scale(f, 1); c.rotate(-0.9 + Math.abs(Math.sin((o.t || 0) * 8)) * 1.3); c.translate(6, 0); drawPick(c, o.pick || 0); }
-  else { if (o.weapon.t === 'bow') { c.rotate(a); c.translate(12 - k * 4, 0); } else if (o.weapon.t === 'spear' || o.weapon.t === 'dagger') { c.rotate(a); c.translate(6 + Math.sin(k * Math.PI) * (o.weapon.t === 'spear' ? 46 : 26), 0); } else { c.rotate(a + (k ? (k - 0.5) * 2.4 * (o.sdir || 1) : f * 0.5)); c.translate(9, 0); if (a > Math.PI / 2 || a < -Math.PI / 2) c.scale(1, -1); } drawWeapon(c, o.weapon.t, o.weapon.m, 0.95); }
+  else if (o.weapon) { if (o.weapon.t === 'bow') { c.rotate(a); c.translate(12 - k * 4, 0); } else if (o.weapon.t === 'spear' || o.weapon.t === 'dagger') { c.rotate(a); c.translate(6 + Math.sin(k * Math.PI) * (o.weapon.t === 'spear' ? 46 : 26), 0); } else { c.rotate(a + (k ? (k - 0.5) * 2.4 * (o.sdir || 1) : f * 0.5)); c.translate(9, 0); if (a > Math.PI / 2 || a < -Math.PI / 2) c.scale(1, -1); } drawWeapon(c, o.weapon.t, o.weapon.m, 0.95); }
   ci(c, 0, 0, 4.2, '#f7c79c'); c.restore();
 }
 

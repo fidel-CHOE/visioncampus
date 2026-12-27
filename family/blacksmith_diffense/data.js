@@ -15,10 +15,10 @@ const TIERS = [
 // 무기 5종: arc = 휘두르는 각도(도), cost = 재료 개수
 const WEAPONS = {
   dagger: { n: '단검', atk: 9, rate: 3.8, range: 66, arc: 90, crit: 0.25, cost: 8, d: '아주 빠른 연타, 치명타 특화', skill: '그림자 난무', sd: '돌진하며 8연속 베기' },
-  sword: { n: '장검', atk: 19, rate: 2, range: 88, arc: 130, crit: 0.12, cost: 10, d: '넓게 베는 균형형', skill: '회전 베기', sd: '돌면서 주변을 4번 베기' },
-  spear: { n: '창', atk: 25, rate: 1.55, range: 140, arc: 34, crit: 0.12, cost: 10, d: '멀리서 한 줄을 꿰뚫음', skill: '꿰뚫는 돌진', sd: '일직선으로 돌진하며 큰 피해' },
-  axe: { n: '도끼', atk: 46, rate: 0.95, range: 90, arc: 170, crit: 0.1, cost: 12, d: '느리지만 한 방이 강력', skill: '대지 강타', sd: '주변 적에게 큰 피해와 기절' },
-  bow: { n: '활', atk: 23, rate: 1.6, range: 430, arc: 0, crit: 0.15, cost: 9, d: '멀리서 한 명씩 맞히는 원거리', skill: '화살비', sd: '한 곳에 화살을 쏟아부음' },
+  sword: { n: '장검', atk: 22, rate: 2, range: 88, arc: 130, crit: 0.12, cost: 10, d: '넓게 베는 균형형', skill: '회전 베기', sd: '돌면서 주변을 4번 베기' },
+  spear: { n: '창', atk: 31, rate: 1.55, range: 140, arc: 34, crit: 0.12, cost: 10, d: '멀리서 한 줄을 꿰뚫음', skill: '꿰뚫는 돌진', sd: '일직선으로 돌진하며 큰 피해' },
+  axe: { n: '도끼', atk: 62, rate: 0.95, range: 90, arc: 170, crit: 0.1, cost: 12, d: '느리지만 한 방이 강력', skill: '대지 강타', sd: '주변 적에게 큰 피해와 기절' },
+  bow: { n: '활', atk: 31, rate: 1.6, range: 430, arc: 0, crit: 0.15, cost: 9, d: '멀리서 한 명씩 맞히는 원거리', skill: '화살비', sd: '한 곳에 화살을 쏟아부음' },
 };
 
 // 단조 등급: min = 필요한 점수
@@ -36,23 +36,25 @@ const ARMORS = {
   chest: { n: '갑옷', v: [10, 18, 28, 42, 60, 82, 110], cost: 10, d: '받는 피해 감소', f: v => '받는 피해 -' + Math.round(v / (100 + v) * 100) + '%' },
   boots: { n: '신발', v: [3, 5, 7, 9, 11, 13, 16], cost: 7, d: '이동 속도 증가', f: v => '이동 속도 +' + Math.round(v) + '%' },
 };
-// 설계도는 종류마다 한 장(골드). FEE = 티어를 올릴 때 드는 제작비
-const BP = { dagger: 0, sword: 120, spear: 220, axe: 350, bow: 500, boots: 150, helm: 200, chest: 300 }, FEE = [0, 5, 10, 18, 30, 45, 65];
+// 설계도는 스테이지마다 새로 삼. 값은 뒤 스테이지일수록 PRICE 배율로 오름. FEE = 티어를 올릴 때 드는 제작비
+const BP = { dagger: 0, sword: 100, spear: 160, axe: 230, bow: 300, boots: 80, helm: 100, chest: 130 }, PRICE = i => 1 + 0.25 * i, FEE = [0, 5, 10, 18, 30, 45, 65];
 const OLD_BP = { w: [15, 60, 130, 270, 550, 1100, 2000], a: [15, 45, 95, 190, 380, 750, 1400] }; // 예전 티어별 설계도 값(환불 계산용)
 // 숙련도: 직접 처치로 쌓이고 단계마다 공격력 +4%. 타워 영구 강화: 단계마다 위력 +6%
 const MAST = { max: 10, up: 0.04, need: l => 25 * l * (l + 1) }, TUP = { max: 10, up: 0.06, cost: (k, l) => Math.round((60 + TOWERS[k].price * 0.15) * Math.pow(1.4, l) / 5) * 5 };
 // 적 체력: 스테이지 i 의 첫 웨이브와 마지막 웨이브 값 사이를 일정 비율로 증가
-const HP = { a: i => 36 * Math.pow(1.22, i), z: i => 80 * Math.pow(1.46, i) * (1 + 0.5 * Math.sin(Math.PI * i / 9)) * (i === 9 ? 0.84 : 1) };
-const PAR = i => [140, 210, 240, 280, 290, 300, 320, 330, 460, 460][i]; // 시간 별 기준(초)
+const HP = { a: i => 36 * Math.pow(1.22, i), z: i => 80 * Math.pow(1.46, i) * (1 + 0.5 * Math.sin(Math.PI * i / 9)) * [1, 1, 1, 1, 1, 1, 0.85, 0.9, 0.9, 0.66][i] };
+const PAR = i => [140, 210, 240, 280, 320, 320, 340, 370, 460, 480][i]; // 시간 별 기준(초)
+const PICK = { ore: p => 6 + p * 2, gold: p => 15 + p * 15 }; // 곡괭이: 지금 단계 p 에서 다음 단계로 갈 때 드는 광물과 골드(PRICE 배율 적용)
+const V3_BP = { sword: 120, spear: 220, axe: 350, bow: 500, boots: 150, helm: 200, chest: 300, cannon: 60, ice: 110, drill: 150, zap: 280, laser: 650 }; // 예전에 산 설계도 환불용
 const ENH = [1, 0.95, 0.85, 0.75, 0.65, 0.55, 0.45, 0.4, 0.35, 0.3]; // 강화 성공 확률
 
 const TOWERS = {
   arrow: { n: '화살탑', dmg: 11, rate: 1.3, range: 175, cost: 10, from: 1, d: '빠른 단일 공격. 하늘 적도 맞힘', price: 0 },
   cannon: { n: '대포탑', dmg: 24, rate: 0.55, range: 155, splash: 62, cost: 16, from: 1, ground: 1, pierce: 1, d: '폭발 피해, 방어 무시. 하늘 적은 못 맞힘', price: 60 },
-  ice: { n: '얼음탑', dmg: 6, rate: 1, range: 140, splash: 55, cost: 14, from: 2, d: '적을 45% 느리게', price: 110 },
-  drill: { n: '채굴기', dmg: 0, rate: 0.3, range: 0, cost: 14, from: 3, d: '광물을 자동으로 캠', price: 150 },
-  zap: { n: '번개탑', dmg: 15, rate: 0.9, range: 160, cost: 20, from: 4, d: '최대 4마리에게 번지는 번개', price: 280 },
-  laser: { n: '수정탑', dmg: 4.2, rate: 6, range: 195, cost: 26, from: 6, pierce: 1, d: '오래 쏠수록 강해짐. 보스 사냥꾼', price: 650 },
+  ice: { n: '얼음탑', dmg: 6, rate: 1, range: 140, splash: 55, cost: 14, from: 2, d: '적을 45% 느리게', price: 80 },
+  drill: { n: '채굴기', dmg: 0, rate: 0.3, range: 0, cost: 14, from: 3, d: '광물을 자동으로 캠', price: 90 },
+  zap: { n: '번개탑', dmg: 15, rate: 0.9, range: 160, cost: 20, from: 4, d: '최대 4마리에게 번지는 번개', price: 160 },
+  laser: { n: '수정탑', dmg: 4.2, rate: 6, range: 195, cost: 26, from: 6, pierce: 1, d: '오래 쏠수록 강해짐. 보스 사냥꾼', price: 280 },
 };
 
 const KINDS = {

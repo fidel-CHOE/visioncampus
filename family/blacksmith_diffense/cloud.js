@@ -53,7 +53,7 @@ function cloudHome() { // 첫 화면에 돌아올 때
   cShow(cState); if (!cConf) { push(); return; }
   if (cDirty()) askConf(); else { const r = cConf; cConf = null; adopt(r); }
 }
-const sum = (o, when) => { const s = cleanSave(o); return `<p>열린 스테이지 ${s.open}개, 별 ${Object.values(s.stars).reduce((a, b) => a + [1, 2, 4].filter(x => b & x).length, 0)}개</p><p>골드 ${s.gold}, 설계도 ${s.bp.length}장, 숙련도 ${Object.values(s.mast).reduce((a, b) => a + b, 0)}</p>${when ? `<p class="note">${new Date(when).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })} 저장</p>` : ''}`; };
+const sum = (o, when) => { const s = cleanSave(o); return `<p>열린 스테이지 ${s.open}개, 별 ${Object.values(s.stars).reduce((a, b) => a + [1, 2, 4].filter(x => b & x).length, 0)}개</p><p>골드 ${s.gold}, 타워 강화 ${Object.values(s.tup).reduce((a, b) => a + b, 0)}단계, 숙련도 ${Object.values(s.mast).reduce((a, b) => a + b, 0)}</p>${when ? `<p class="note">${new Date(when).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })} 저장</p>` : ''}`; };
 function askConf() {
   const r = cConf; if (!r) return;
   modal(`<h2>어느 기록으로 이어 할까요?</h2><p class="note">이 기기와 서버의 기록이 서로 달라요. 고르지 않은 기록은 덮어써져요.</p><div class="cmp"><div><h3>이 기기</h3>${sum(S)}<button id="cMine">이 기기 기록으로</button></div><div><h3>서버</h3>${sum(r.data, r.at)}<button class="go" id="cSrv">서버 기록으로</button></div></div>`, true);

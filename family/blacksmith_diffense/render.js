@@ -43,7 +43,8 @@ function render(dt) {
   if (st.gim === 'dark') darkness(c); if (G.storm > 0) { c.save(); c.setTransform(DPR, 0, 0, DPR, 0, 0); c.globalAlpha = Math.min(0.42, G.storm * 0.2); c.fillStyle = '#d99a45'; c.fillRect(0, 0, VW, VH); c.globalAlpha = 0.5; for (let k = 0; k < 40; k++) { const x = VW - (t * 900 + k * 173) % (VW + 200), y = (k * 97) % VH; ln(c, [x, y, x + 70, y - 6], 2, '#ffe6b0'); } c.restore(); }
   for (const p of G.pop) { c.globalAlpha = Math.min(1, p.t * 3); label(c, p.s, p.x, p.y, p.big ? 25 : p.ore !== undefined ? 18 : p.gold ? 16 : 15, p.c); if (p.ore !== undefined) { c.save(); c.translate(p.x - 24, p.y - 5); drawOre(c, p.ore, 9); c.restore(); } if (p.gold) { c.save(); c.translate(p.x - 11 - p.s.length * 4, p.y - 5); drawCoin(c, 6); c.restore(); } c.globalAlpha = 1; }
   if (P.dead <= 0) { bar(c, P.x, P.y - 49, 40, P.hp / P.max, '#5ee07a', 5); if (st.gim === 'oxygen') bar(c, P.x, P.y - 57, 40, P.o2 / 100, P.o2 < 25 && Math.sin(t * 12) > 0 ? '#fff' : '#6fd8ff', 4); }
-  if (dist(P, G.forge) < 85 && !G.over) label(c, UI.touch ? '대장간 · 상점' : 'E  대장간 · 상점', G.forge.x, G.forge.y - 76, 17, '#fff');
+  if (!S.weapons.length && !G.over) label(c, UI.touch ? '여기서 단검 만들기' : 'E  여기서 단검 만들기', G.forge.x, G.forge.y - 76, 17, '#ffe14d');
+  else if (dist(P, G.forge) < 85 && !G.over) label(c, UI.touch ? '대장간 · 상점' : 'E  대장간 · 상점', G.forge.x, G.forge.y - 76, 17, '#fff');
 }
 function label(c, s, x, y, size, col) { c.font = `${size}px "Black Han Sans", "Malgun Gothic", sans-serif`; c.textAlign = 'center'; c.lineWidth = size / 4.5; c.lineJoin = 'round'; c.strokeStyle = '#1b1020'; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); }
 function darkness(c) {
