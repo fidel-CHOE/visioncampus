@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id), KEY = 'forge-defense-v1';
 { const read = k => { try { const o = JSON.parse(localStorage.getItem(k)); return o && Array.isArray(o.weapons) ? o : null; } catch { return null; } }, main = read(KEY);
   if (main) try { localStorage.setItem(KEY + '-backup', JSON.stringify(main)); } catch { /* 저장이 막힌 브라우저 */ }
   S = cleanSave(main || read(KEY + '-backup')); }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* 저장 공간이 막힌 브라우저 */ } };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* 저장 공간이 막힌 브라우저 */ } if (typeof cloudTouch === 'function') cloudTouch(); };
 
 // ───────── 소리 (코드로 합성)
 let ac = null; const lastS = {};
@@ -29,11 +29,11 @@ function home() {
   $('diffs').innerHTML = DIFFS.map((d, i) => `<button data-i="${i}" aria-pressed="${S.diff === i}">${d.n}<small>${d.d}</small></button>`).join('');
   $('homeOres').innerHTML = goldChip() + oreChips(S.ore, true); $('bMute').textContent = S.mute ? '소리 켜기' : '소리 끄기';
   $('stages').innerHTML = STAGES.map((s, i) => { const k = S.stars[i + '-' + S.diff] || 0, lock = i >= S.open; maps[i] = maps[i] || buildBg(i, 0.24, 0).toDataURL('image/jpeg', 0.8); return `<button data-i="${i}" class="${lock ? 'lock' : ''}" ${lock ? 'disabled' : ''}><img class="map" src="${maps[i]}" alt=""><div><h3>${i + 1}. ${s.n}<span class="star" aria-label="별 ${k}개">${lock ? '' : '★'.repeat(k) + '☆'.repeat(3 - k)}</span></h3><p>${lock ? '앞 스테이지를 깨면 열려요' : s.gd}</p></div></button>`; }).join('');
-  drawPoster();
+  drawPoster(); if (typeof cloudHome === 'function') cloudHome();
 }
 $('diffs').onclick = e => { const b = e.target.closest('button'); if (b) { S.diff = +b.dataset.i; home(); } };
 $('stages').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) play(+b.dataset.i); };
-$('bForge').onclick = () => forgeUI('make'); $('bShop').onclick = () => forgeUI('shop'); $('homeFull').onclick = $('hudFull').onclick = full; $('bHelp').onclick = () => help(); $('bSave').onclick = saveUI; $('bMute').onclick = () => { S.mute = !S.mute; home(); };
+$('bForge').onclick = () => forgeUI('make'); $('bShop').onclick = () => forgeUI('shop'); $('homeFull').onclick = $('hudFull').onclick = full; $('bHelp').onclick = () => help(); $('bSave').onclick = () => saveUI(); $('bMute').onclick = () => { S.mute = !S.mute; home(); };
 
 // 전체화면. 휴대폰은 가로로 고정합니다.
 async function full() {
@@ -43,7 +43,7 @@ async function full() {
     if (!d.documentElement.requestFullscreen) throw 0;
     await d.documentElement.requestFullscreen({ navigationUI: 'hide' });
     if (UI.touch) try { await screen.orientation.lock('landscape'); } catch { /* 가로 고정이 안 되는 기기 */ }
-  } catch { modal('<h2>전체화면을 열 수 없어요</h2><p class="note">이 브라우저가 전체화면을 막고 있어요. 다른 앱 안에서 열었다면 크롬에서 주소를 직접 열어 보세요. 아이폰은 사파리의 공유 버튼에서 <b>홈 화면에 추가</b>한 뒤 그 아이콘으로 열면 주소창 없이 나와요. 이때 진행 상황은 \'저장 옮기기\'로 옮겨야 해요.</p><div class="row" style="margin-top:14px"><button class="go" data-x>알겠어요</button></div>', true); }
+  } catch { modal('<h2>전체화면을 열 수 없어요</h2><p class="note">이 브라우저가 전체화면을 막고 있어요. 다른 앱 안에서 열었다면 크롬에서 주소를 직접 열어 보세요. 아이폰은 사파리의 공유 버튼에서 <b>홈 화면에 추가</b>한 뒤 그 아이콘으로 열면 주소창 없이 나와요. 이때 진행 상황은 \'이어 하기\'에서 닉네임으로 불러오세요.</p><div class="row" style="margin-top:14px"><button class="go" data-x>알겠어요</button></div>', true); }
 }
 document.addEventListener('fullscreenchange', () => { for (const id of ['homeFull', 'hudFull']) $(id).setAttribute('aria-pressed', !!document.fullscreenElement); resize(); if (!G) drawPoster(); });
 
@@ -63,12 +63,6 @@ function help() {
   <p class="note">좋은 광물일수록 타워와 무기가 강해져요. 돌보다 단단한 광물은 <b>대장간에서 곡괭이를 강화</b>해야 캘 수 있어요. 광물과 골드는 져도 남아요.</p><p class="note" style="margin-top:6px"><b>몬스터를 잡으면 골드가 떨어져요.</b> 가까이 가면 주워져요. 직접 잡으면 1.5배! 골드로 상점에서 <b>설계도</b>를 사면 대장간에서 만들 수 있어요.</p><div class="row" style="margin-top:14px"><button class="go" data-x>시작하기</button></div>`, true);
 }
 function pauseUI() { modal(`<h2>일시정지</h2><p class="note">나가도 골드, 광물, 무기는 남지만, 지은 타워는 사라져요.</p><div class="row" style="margin-top:14px"><button class="go" data-x>계속하기</button><button data-full>전체화면</button><button data-help>조작법</button><button data-mute>${S.mute ? '소리 켜기' : '소리 끄기'}</button><button data-home>스테이지 선택으로</button></div>`, true); }
-function saveUI() {
-  const code = btoa(JSON.stringify(S));
-  modal(`<div class="hd"><h2>저장 옮기기</h2><button data-x>닫기</button></div><p class="note">진행 상황은 이 브라우저에만 자동 저장돼요. PC와 휴대폰 사이에서 이어 하려면 아래 코드를 복사해서 다른 기기에 붙여 넣으세요.</p><p style="margin:12px 0 4px">이 기기의 코드</p><textarea id="codeOut" readonly>${code}</textarea><div class="row"><button id="codeCopy">복사</button></div><p style="margin:14px 0 4px">불러올 코드</p><textarea id="codeIn"></textarea><div class="row"><button class="go" id="codeLoad">불러오기 (지금 진행을 덮어씀)</button></div><p class="note" id="codeMsg" style="margin-top:8px"></p>`, true);
-  $('codeCopy').onclick = async () => { try { await navigator.clipboard.writeText(code); $('codeMsg').textContent = '복사했어요.'; } catch { $('codeOut').select(); $('codeMsg').textContent = '코드를 선택했어요. 길게 누르거나 Ctrl+C로 복사하세요.'; } };
-  $('codeLoad').onclick = () => { try { const o = JSON.parse(atob($('codeIn').value.trim())); if (!o || !Array.isArray(o.ore) || !Array.isArray(o.weapons)) throw 0; S = cleanSave(o); home(); } catch { $('codeMsg').textContent = '코드가 올바르지 않아요. 처음부터 끝까지 복사했는지 확인하세요.'; } };
-}
 hooks = {
   sfx, toast, change: () => { save(); },
   perk(c) { modal(`<h2>능력 하나를 골라요</h2><div class="cards">${c.map((p, i) => `<button data-perk="${i}"><h3>${p.n}</h3>${p.d}</button>`).join('')}</div>`); UI.perks = c; sfx('perk'); },
