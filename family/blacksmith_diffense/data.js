@@ -6,7 +6,7 @@ const TIERS = [
   { n: '나무', c: '#b87b42', d: '#7b4a24', l: '#e6b075', atk: 1, spd: 1, tw: 1, hp: 3, trait: '활력', td: '처치하면 체력 3 회복' },
   { n: '돌', c: '#8f959c', d: '#5c626b', l: '#c5cad0', atk: 1.55, spd: 0.9, tw: 1.5, hp: 4, trait: '묵직함', td: '적을 뒤로 밀어냄' },
   { n: '구리', c: '#d9783f', d: '#96451f', l: '#ffb07c', atk: 1.95, spd: 1.12, tw: 2.3, hp: 5.5, trait: '감전', td: '20% 확률로 주변에 번개' },
-  { n: '철', c: '#b9c6d6', d: '#6d7d92', l: '#f1f6fc', atk: 3.2, spd: 1, tw: 3.5, hp: 7.5, trait: '관통', td: '적의 방어력 무시' },
+  { n: '철', c: '#b9c6d6', d: '#6d7d92', l: '#f1f6fc', atk: 3.2, spd: 1, tw: 3.5, hp: 7.5, trait: '방어 파괴', td: '적의 방어력 무시' },
   { n: '다이아몬드', c: '#4fd8ea', d: '#1f8fae', l: '#d2fbff', atk: 4.5, spd: 1.18, tw: 5.4, hp: 10, trait: '예리함', td: '치명타 확률 +15%' },
   { n: '아다만티움', c: '#3fc07f', d: '#1b6e4c', l: '#b2ffd6', atk: 7.8, spd: 0.95, tw: 8.4, hp: 13, trait: '분쇄', td: '12% 확률로 0.8초 기절' },
   { n: '공허석', c: '#8a4be0', d: '#3f1a7c', l: '#dfbcff', atk: 10, spd: 1.28, tw: 13, hp: 17, trait: '흡수', td: '피해의 3% 흡혈, 12% 공허 폭발' },
@@ -18,7 +18,7 @@ const WEAPONS = {
   sword: { n: '장검', atk: 19, rate: 2, range: 88, arc: 130, crit: 0.12, cost: 16, d: '넓게 베는 균형형', skill: '회전 베기', sd: '돌면서 주변을 4번 베기' },
   spear: { n: '창', atk: 25, rate: 1.55, range: 140, arc: 34, crit: 0.12, cost: 16, d: '멀리서 한 줄을 꿰뚫음', skill: '꿰뚫는 돌진', sd: '일직선으로 돌진하며 큰 피해' },
   axe: { n: '도끼', atk: 46, rate: 0.95, range: 90, arc: 170, crit: 0.1, cost: 20, d: '느리지만 한 방이 강력', skill: '대지 강타', sd: '주변 적에게 큰 피해와 기절' },
-  bow: { n: '활', atk: 19, rate: 1.6, range: 430, arc: 0, crit: 0.15, cost: 14, d: '안전한 원거리 공격', skill: '화살비', sd: '한 곳에 화살을 쏟아부음' },
+  bow: { n: '활', atk: 23, rate: 1.6, range: 430, arc: 0, crit: 0.15, cost: 14, d: '멀리서 한 명씩 맞히는 원거리', skill: '화살비', sd: '한 곳에 화살을 쏟아부음' },
 };
 
 // 단조 등급: min = 필요한 점수
@@ -30,15 +30,23 @@ const GRADES = [
   { n: '전설', c: '#ffc83d', m: 1.8, min: 100 },
   { n: '신화', c: '#ff5a7a', m: 2.15, min: 999 },
 ];
+// 방어구 3부위: v = 재료 단계별 효과, cost = 재료 개수
+const ARMORS = {
+  helm: { n: '투구', v: [12, 22, 35, 52, 75, 105, 145], cost: 10, d: '최대 체력 증가', f: v => '최대 체력 +' + Math.round(v) },
+  chest: { n: '갑옷', v: [10, 18, 28, 42, 60, 82, 110], cost: 18, d: '받는 피해 감소', f: v => '받는 피해 -' + Math.round(v / (100 + v) * 100) + '%' },
+  boots: { n: '신발', v: [3, 5, 7, 9, 11, 13, 16], cost: 12, d: '이동 속도 증가', f: v => '이동 속도 +' + Math.round(v) + '%' },
+};
+// 설계도 가격과 제작비(골드), 재료 단계별
+const BP_WEAPON = [15, 60, 130, 270, 550, 1100, 2000], BP_ARMOR = [15, 45, 95, 190, 380, 750, 1400], FEE = [0, 15, 35, 70, 120, 200, 320];
 const ENH = [1, 0.95, 0.85, 0.75, 0.65, 0.55, 0.45, 0.4, 0.35, 0.3]; // 강화 성공 확률
 
 const TOWERS = {
-  arrow: { n: '화살탑', dmg: 11, rate: 1.3, range: 175, cost: 10, from: 1, d: '빠른 단일 공격. 하늘 적도 맞힘' },
-  cannon: { n: '대포탑', dmg: 24, rate: 0.55, range: 155, splash: 62, cost: 16, from: 1, ground: 1, pierce: 1, d: '폭발 피해, 방어 무시. 하늘 적은 못 맞힘' },
-  ice: { n: '얼음탑', dmg: 6, rate: 1, range: 140, splash: 55, cost: 14, from: 2, d: '적을 45% 느리게' },
-  drill: { n: '채굴기', dmg: 0, rate: 0.3, range: 0, cost: 14, from: 3, d: '광물을 자동으로 캠' },
-  zap: { n: '번개탑', dmg: 15, rate: 0.9, range: 160, cost: 20, from: 4, d: '최대 4마리에게 번지는 번개' },
-  laser: { n: '수정탑', dmg: 4.2, rate: 6, range: 195, cost: 26, from: 6, pierce: 1, d: '오래 쏠수록 강해짐. 보스 사냥꾼' },
+  arrow: { n: '화살탑', dmg: 11, rate: 1.3, range: 175, cost: 10, from: 1, d: '빠른 단일 공격. 하늘 적도 맞힘', price: 0 },
+  cannon: { n: '대포탑', dmg: 24, rate: 0.55, range: 155, splash: 62, cost: 16, from: 1, ground: 1, pierce: 1, d: '폭발 피해, 방어 무시. 하늘 적은 못 맞힘', price: 60 },
+  ice: { n: '얼음탑', dmg: 6, rate: 1, range: 140, splash: 55, cost: 14, from: 2, d: '적을 45% 느리게', price: 110 },
+  drill: { n: '채굴기', dmg: 0, rate: 0.3, range: 0, cost: 14, from: 3, d: '광물을 자동으로 캠', price: 150 },
+  zap: { n: '번개탑', dmg: 15, rate: 0.9, range: 160, cost: 20, from: 4, d: '최대 4마리에게 번지는 번개', price: 280 },
+  laser: { n: '수정탑', dmg: 4.2, rate: 6, range: 195, cost: 26, from: 6, pierce: 1, d: '오래 쏠수록 강해짐. 보스 사냥꾼', price: 650 },
 };
 
 const KINDS = {
@@ -110,7 +118,7 @@ const PERKS = [
   { n: '과부하', d: '모든 타워 공격 속도 +15%', f: p => p.trate *= 1.15 },
   { n: '망원경', d: '모든 타워 사거리 +12%', f: p => p.trange *= 1.12 },
   { n: '바람 신발', d: '이동 속도 +18%', f: p => p.move *= 1.18 },
-  { n: '강철 심장', d: '최대 체력 +50, 모두 회복', f: (p, g) => { g.P.max += 50; g.P.hp = g.P.max; } },
+  { n: '강철 심장', d: '최대 체력 +50, 모두 회복', f: (p, g) => { g.P.bonus += 50; g.P.max += 50; g.P.hp = g.P.max; } },
   { n: '기술 연마', d: '필살기 대기시간 -30%', f: p => p.cd *= 0.7 },
   { n: '기지 수리', d: '기지 체력 +5', f: (p, g) => { g.core = Math.min(g.coreMax, g.core + 5); } },
   { n: '할인 건설', d: '타워 비용 -15%', f: p => p.cost *= 0.85 },

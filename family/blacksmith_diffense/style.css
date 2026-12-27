@@ -35,6 +35,17 @@ header p{position:absolute;left:max(4vw,20px);top:calc(clamp(20px,5vh,54px) + cl
 .ores span{display:flex;align-items:center;gap:4px;background:rgba(44,13,34,.82);border-radius:8px;padding:2px 9px 2px 4px;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
 #home .ores span{background:var(--pan)}
 .ores img{width:26px;height:26px}
+.gold{color:#ffd84d}
+.full{display:flex;align-items:center;justify-content:center;gap:6px}
+#homeFull{position:absolute;right:max(4vw,16px);top:16px;background:rgba(44,13,34,.8)}
+#hudFull{position:absolute;right:64px;top:10px;width:44px;padding:0}
+/* 상점 */
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:10px}
+.shop article{background:#1c5796;background-image:linear-gradient(#ffffff14 1px,transparent 1px),linear-gradient(90deg,#ffffff14 1px,transparent 1px);background-size:16px 16px;border-radius:12px;padding:10px;display:grid;grid-template-columns:58px 1fr;gap:2px 10px;align-content:start}
+.shop article>img{width:58px;height:58px}.shop h3{font-size:19px}.shop p{font-size:14px;color:#dcebff}.shop .need{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 10px;font-size:14px;margin:4px 0}.shop .need span{display:flex;align-items:center;gap:3px}.shop .need img{width:22px;height:22px}.shop .need .no{color:#ffb9ae}
+.shop button{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;background:#0f3563}.shop button img{width:22px;height:22px}.shop button.buy{background:var(--hot)}.shop .own{opacity:.72}
+.subt{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.subt button{display:flex;align-items:center;gap:4px;padding:3px 12px 3px 6px;background:var(--pan)}.subt button[aria-pressed=true]{background:#8fc4ff;color:#0e2744}.subt img{width:30px;height:30px}
+.pickr .lock img{filter:grayscale(1) brightness(.6)}
 /* 게임 화면 */
 #hud{position:fixed;inset:0;pointer-events:none}#hud button{pointer-events:auto}
 #tl{position:absolute;left:12px;top:10px;display:flex;align-items:center;gap:10px}
@@ -68,8 +79,8 @@ header p{position:absolute;left:max(4vw,20px);top:calc(clamp(20px,5vh,54px) + cl
 .touch #bUse{bottom:240px}.touch #panel{bottom:100px;z-index:3}
 @media(min-width:901px){#boss{top:8px}}
 @media(max-width:900px){#hud:not(.x) #slots{bottom:98px}}
-@media(max-width:640px){#wave{font-size:16px}.core i{width:44px}.core{padding:6px 9px}#tl{gap:7px;left:8px}#pause{right:8px}#next{font-size:14px;padding:6px 9px}#ores{left:8px;max-width:78vw}.ores span{font-size:13px;padding-right:6px}.ores img{width:20px;height:20px}#barwrap{gap:3px;padding:4px;bottom:6px}#bar{gap:3px}#bar button{width:46px;font-size:13px}#bar button em{display:none}#mat{width:58px}#bar img,#mat img{width:34px;height:34px}#boss{top:124px;width:70vw}#toast{top:26%}#combo{top:130px}}
-@media(max-height:460px){header{height:200px}.touch #hud:not(.x) #slots{bottom:8px}.touch #barwrap{left:8px;transform:none;bottom:6px}#bar button,#mat{height:58px;width:50px}#bar img,#mat img{width:28px;height:28px}#bar em{display:none}.touch #bUse{bottom:80px}#panel,.touch #panel{bottom:76px}#boss{top:8px;left:auto;right:64px;transform:none;width:180px}}
+@media(max-width:640px){#wave{font-size:16px}.core i{width:44px}.core{padding:6px 9px}#tl{gap:7px;left:8px}#pause{right:8px}#hudFull{right:56px}#next{font-size:14px;padding:6px 9px}#ores{left:8px;max-width:78vw}.ores span{font-size:13px;padding-right:6px}.ores img{width:20px;height:20px}#barwrap{gap:3px;padding:4px;bottom:6px}#bar{gap:3px}#bar button{width:46px;font-size:13px}#bar button em{display:none}#mat{width:58px}#bar img,#mat img{width:34px;height:34px}#boss{top:124px;width:70vw}#toast{top:26%}#combo{top:130px}}
+@media(max-height:460px){header{height:200px}.touch #hud:not(.x) #slots{bottom:8px}.touch #barwrap{left:8px;transform:none;bottom:6px}#bar button,#mat{height:58px;width:50px}#bar img,#mat img{width:28px;height:28px}#bar em{display:none}.touch #bUse{bottom:80px}#panel,.touch #panel{bottom:76px}#boss{top:8px;left:auto;right:118px;transform:none;width:180px}}
 em{font-style:normal}
 /* 창 */
 #modal{position:fixed;inset:0;background:rgba(20,3,14,.72);display:grid;place-items:center;padding:12px;z-index:9}

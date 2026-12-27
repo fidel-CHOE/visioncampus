@@ -35,11 +35,15 @@ function drawPick(c, m) { const o = TIERS[m]; rr(c, -8, -2, 34, 4, 2, '#5a3420')
 function drawHero(c, o) { // o: walk, face, swing(0~1), weapon, pick, mining, t, hurt
   const right = Math.cos(o.face) >= 0, f = right ? 1 : -1, bob = Math.sin(o.walk || 0) * 1.6, st = Math.sin(o.walk || 0) * 5;
   el(c, 0, 17, 15, 5, 'rgba(0,0,0,.28)'); c.save(); c.scale(f, 1); c.translate(0, bob * 0.5);
+  const A = o.armor || {}, T = k => A[k] && TIERS[A[k].m];
   rr(c, -8, 6 + Math.min(0, st) * 0.4, 7, 11, 2, '#2d3a5e'); rr(c, 1, 6 - Math.max(0, st) * 0.4, 7, 11, 2, '#24304f');
+  if (T('boots')) { const b = T('boots'); rr(c, -10, 11 + Math.min(0, st) * 0.4, 10, 7, 2, b.c); rr(c, 0, 11 - Math.max(0, st) * 0.4, 11, 7, 2, b.c); rr(c, 0, 11 - Math.max(0, st) * 0.4, 11, 2.5, 1, b.l); }
   rr(c, -10, -8, 20, 17, 4, '#e9dcc8'); rr(c, -7, -6, 15, 15, 3, '#7a4326'); rr(c, -7, 1, 15, 2.5, 0, '#4f2914'); rr(c, -13, -6, 6, 13, 3, '#f0b98d');
+  if (T('chest')) { const b = T('chest'); rr(c, -10, -8, 20, 15, 4, b.d); rr(c, -7, -8, 16, 12, 3, b.c); po(c, [-7, -8, 9, -8, 1, -1], b.l); rr(c, -15, -9, 9, 7, 3, b.c); }
   rr(c, -12, -29, 24, 22, 5, '#f7c79c'); rr(c, -12, -29, 7, 22, 4, '#e8ae82');
   po(c, [-14, -20, -14, -31, -8, -35, -3, -32, 3, -37, 8, -32, 14, -33, 13, -25, 8, -27, 0, -25, -8, -26, -10, -17], '#3a2024');
   rr(c, -13, -26, 26, 5, 2, '#ff4d3d'); po(c, [-12, -25, -21, -28 + bob, -20, -20 + bob], '#d8322a');
+  if (T('helm')) { const b = T('helm'); po(c, [-15, -18, -15, -30, -9, -37, 4, -39, 13, -33, 15, -22, 4, -24, -7, -23, -8, -14], b.c); po(c, [-9, -37, 4, -39, 13, -33, 14, -29, -6, -31], b.l); rr(c, -16, -25, 30, 4, 1.5, b.d); po(c, [-4, -37, -14, -47, -1, -44, 4, -38], '#ff4d3d'); }
   rr(c, 0, -19, 3.4, 6, 1.5, '#23151a'); rr(c, 7, -19, 3.4, 6, 1.5, '#23151a'); ln(c, [2, -10.5, 5, -9.4, 8, -10.8], 1.6, '#9c4a38'); if (o.hurt) { c.globalAlpha = 0.55; rr(c, -13, -36, 26, 50, 5, '#ff3030'); c.globalAlpha = 1; }
   c.restore();
   // 무기는 바라보는 방향으로
@@ -117,6 +121,14 @@ function bigDeco(c, th, R) {
   else { po(c, [-18, 0, -12, -40, 2, -62, 14, -34, 18, 0], '#1b0d33'); po(c, [-18, 0, -12, -40, 2, -62, 0, 0], '#5a34a0'); po(c, [-12, -40, 2, -62, 0, -34], '#d58cff'); }
 }
 
+function drawArmor(c, k, m) { // 투구, 갑옷, 신발 아이콘
+  const o = TIERS[m];
+  if (k === 'helm') { po(c, [-19, 14, -20, -6, -11, -19, 6, -21, 18, -10, 20, 5, 6, 3, 3, 14], o.c); po(c, [-11, -19, 6, -21, 18, -10, 19, -5, -17, -8], o.l); rr(c, -21, -4, 41, 6, 2, o.d); po(c, [-3, -19, -15, -30, 2, -28, 8, -20], '#ff4d3d'); }
+  if (k === 'chest') { po(c, [-22, -14, -10, -20, 0, -13, 10, -20, 22, -14, 18, 0, 14, 0, 13, 20, -13, 20, -14, 0, -18, 0], o.d); po(c, [-19, -12, -9, -17, 0, -9, 9, -17, 19, -12, 15, -3, 10, -3, 9, 16, -9, 16, -10, -3, -15, -3], o.c); po(c, [-9, -17, 0, -9, 0, 6, -9, -2], o.l); }
+  if (k === 'boots') for (const [x, y] of [[-13, -5], [4, 2]]) { rr(c, x - 6, y - 14, 13, 24, 3, o.c); rr(c, x - 6, y + 2, 23, 11, 4, o.c); rr(c, x - 6, y + 9, 24, 5, 2, o.d); rr(c, x - 6, y - 14, 13, 6, 2, o.l); }
+}
+function drawCoin(c, r) { ci(c, 0, 1.5, r, '#a8690e'); ci(c, 0, 0, r, '#ffcf3a'); ci(c, 0, 0, r * 0.72, '#f0a81e'); rr(c, -r * 0.22, -r * 0.45, r * 0.44, r * 0.9, r * 0.12, '#fff0a8'); }
+
 const iconCache = {};
 function icon(kind, a, b, size = 64) { // 메뉴에 쓰는 아이콘 → dataURL
   const key = [kind, a, b].join('|'); if (iconCache[key]) return iconCache[key];
@@ -125,6 +137,8 @@ function icon(kind, a, b, size = 64) { // 메뉴에 쓰는 아이콘 → dataURL
   if (kind === 'weapon') { c.rotate(-0.78); c.translate({ dagger: -16, sword: -24, spear: -17, axe: -19, bow: -3 }[a], a === 'axe' ? 4 : 0); drawWeapon(c, a, b, { dagger: 1.7, sword: 1.35, spear: 0.85, axe: 1.45, bow: 1.25 }[a]); }
   if (kind === 'pick') { c.rotate(-0.78); c.translate(-14, 0); drawPick(c, a); }
   if (kind === 'tower') { c.translate(0, 20); c.scale(0.9, 0.9); drawTower(c, a, b); }
+  if (kind === 'armor') drawArmor(c, a, b);
+  if (kind === 'coin') drawCoin(c, 24);
   if (kind === 'mob') { c.translate(0, 8); drawMob(c, a, a.crown || a.horns || a.wings ? 15 : 17, 1); }
   return iconCache[key] = cv.toDataURL();
 }
