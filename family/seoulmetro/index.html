@@ -25,8 +25,8 @@ h1{margin:0;font-size:38px;line-height:1.08;font-weight:700;letter-spacing:-.02e
 #menu header p{margin:10px 0 0;font-size:16px}
 #menu section{padding:18px 28px 0}
 h2{margin:0 0 10px;font-size:17px;font-weight:700}
-#lines{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}@media(max-width:560px){#lines{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}}
-#lines button{background:none;padding:10px 4px;border-radius:10px;display:grid;justify-items:center;gap:6px;font-size:13px;line-height:1.3;color:var(--sub)}
+#lines{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#lines strong{color:var(--ink);font-weight:600}#expn{grid-column:1/-1;margin:0;font-size:13px;color:var(--sub)}#expn[hidden]{display:none}
+#lines button{background:none;padding:10px 4px;border-radius:10px;display:grid;justify-items:center;align-content:start;gap:6px;font-size:13px;line-height:1.3;color:var(--sub)}
 #lines b{width:54px;height:54px;border-radius:50%;background:var(--c);color:#fff;font-size:30px;display:grid;place-content:center}
 #lines [aria-pressed=true]{background:color-mix(in srgb,var(--c) 16%,white);color:var(--ink)}
 #pre{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -98,9 +98,9 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;font
   <header><h1>서울 지하철<br>시뮬레이터</h1><p>실제 선로 모양 그대로, 역마다 정지위치에 맞춰 세우세요.</p></header>
   <section><h2>노선</h2><div id="lines"></div></section>
   <section><h2>추천 구간</h2><div id="pre"></div></section>
-  <section class="f"><label>출발역<select id="from"></select></label><label>도착역<select id="to"></select></label><label>방향<select id="dir"></select></label><label>시간대<select id="time"><option value="morning">아침</option><option value="noon">낮</option><option value="dusk">해질녘</option><option value="night">밤</option></select></label><label>날씨<select id="snow"><option value="0">맑음</option><option value="1">눈</option></select></label><label>화질<select id="qual"><option value="low">낮음</option><option value="mid">중간</option><option value="high">높음</option></select></label></section>
+  <section class="f"><label style="grid-column:1/-1">열차 종류<select id="exp"></select></label><p id="expn" hidden></p><label>출발역<select id="from"></select></label><label>도착역<select id="to"></select></label><label>방향<select id="dir"></select></label><label>시간대<select id="time"><option value="morning">아침</option><option value="noon">낮</option><option value="dusk">해질녘</option><option value="night">밤</option></select></label><label>날씨<select id="snow"><option value="0">맑음</option><option value="1">눈</option></select></label><label>화질<select id="qual"><option value="low">낮음</option><option value="mid">중간</option><option value="high">높음</option></select></label></section>
   <details><summary>조작 방법</summary><dl><dt>↑ ↓</dt><dd>역행·제동 노치 한 단씩</dd><dt>Space</dt><dd>비상제동</dd><dt>D</dt><dd>출입문 (오차 45 cm 안에서 열림)</dd><dt>A</dt><dd>자동 운전</dd><dt>C</dt><dd>시점 바꾸기, 드래그로 둘러보기</dd><dt>R</dt><dd>지나쳤을 때 후진 전환</dd><dt>T</dt><dd>1·2·4배속</dd><dt>H, M</dt><dd>경적, 음소거</dd></dl>
-  <small>선형과 역 위치는 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap 기여자</a>(ODbL), 승강장 형식은 한국어 위키백과를 참고했습니다. 건물, 열차, 높낮이, 제한속도, 시각표, 광고는 꾸며낸 것입니다. 서울교통공사와 무관한 비공식 비상업 작품입니다.</small></details>
+  <small>선형과 역 위치는 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap 기여자</a>(ODbL), 승강장 형식은 한국어 위키백과를 참고했습니다. 1호선 급행·특급 정차역은 실제와 같고, 다른 노선의 급행은 가상입니다. 건물, 열차, 높낮이, 제한속도, 시각표, 광고는 꾸며낸 것입니다. 서울교통공사와 무관한 비공식 비상업 작품입니다.</small></details>
   <footer><div><p id="sum"></p><button class="go" id="go">운행 시작</button></div></footer>
 </main>
 <div id="pause" class="sheet" hidden><h2>일시정지</h2><div class="f"><label>안내방송 음성<select id="voice"><option value="1">켜기</option><option value="0">끄기</option></select></label><label>소리<button id="bM" data-a="mute" style="height:44px;border-radius:8px;background:#e6e7e2">소리 끄기</button></label></div><div class="row"><button class="go" id="resume">계속 운행</button><button id="restart">처음부터</button><button id="quit">노선 고르기</button></div></div>

@@ -20,7 +20,7 @@ function lineGeometry(id) {
 class Track {
   // from: 출발역 번호, n: 이동할 역 수, dir: 1 또는 -1
   constructor(id, from, n, dir) {
-    const L = this.L = lineGeometry(id); this.id = id; this.dir = dir; this.cars = L.cars;
+    const L = this.L = lineGeometry(id); this.id = id; this.n = n; this.dir = dir; this.cars = L.cars;
     const N = L.st.length, S0 = L.st[from][2];
     this.stations = [];
     for (let k = -1; k <= n + 1; k++) {
