@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>대장간 디펜스</title>
+<meta name="claude:search" content="광물을 캐고 대장간에서 무기를 두드려 만들며 타워로 기지를 지키는 2D 디펜스 액션 게임. 초원, 동굴, 심해, 공허 등 10개 스테이지와 보스가 있고 키보드·마우스와 터치로 플레이한다. 붉은 노을빛 화면에 네모난 머리의 대장장이 소년이 주인공이다. Mining, forging and tower defense action game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gothic+A1:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<main id="home">
+  <header><canvas id="poster"></canvas><h1>대장간 디펜스</h1><p>캐고, 두드리고, 막아라</p></header>
+  <section>
+    <div class="top"><div class="seg" id="diffs"></div><div class="btns"><button id="bForge">대장간</button><button id="bHelp">조작법</button><button id="bSave">저장 옮기기</button><button id="bMute">소리 끄기</button></div></div>
+    <div class="ores" id="homeOres"></div>
+    <div id="stages"></div>
+  </section>
+</main>
+
+<div id="hud" hidden>
+  <div id="tl"><div class="core"><b id="coreN">20</b><i><u id="coreB"></u></i></div><div id="wave"></div><button id="next">웨이브 시작</button></div>
+  <button id="pause" aria-label="일시정지"><i></i><i></i></button>
+  <div class="ores" id="ores"></div>
+  <div id="boss" hidden><b></b><i><u></u></i></div>
+  <div id="toast" aria-live="polite"></div>
+  <div id="combo"></div>
+  <div id="panel" hidden></div>
+  <div id="barwrap"><button id="mat"></button><div id="bar"></div></div>
+  <div id="slots"><button id="bSkill"><img alt=""><span></span><u></u></button><button id="bSwap"><img alt=""><span>교체</span></button><button id="bDash"><span>구르기</span><u></u></button><button id="bAtk"><span>공격</span></button></div>
+  <button id="bUse" hidden>대장간 열기</button>
+  <div id="stick" hidden><i></i></div>
+</div>
+
+<div id="modal" hidden><div id="box" role="dialog" aria-modal="true"></div></div>
+<script src="data.js"></script>
+<script src="game.js"></script>
+<script src="art.js"></script>
+<script src="ui-state.js"></script>
+<script src="render.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
