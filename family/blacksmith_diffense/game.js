@@ -5,35 +5,38 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, dist = (a, b) => Math.hypo
 const angDiff = (a, b) => Math.abs(((a - b) % TAU + TAU + Math.PI) % TAU - Math.PI);
 
 const josa = (w, a, b) => (w.charCodeAt(w.length - 1) - 44032) % 28 ? a : b; // 받침에 맞는 조사
-const newSave = () => ({ v: 2, gold: 0, bp: ['dagger-0', 'arrow'], armor: { helm: null, chest: null, boots: null }, ore: [20, 0, 0, 0, 0, 0, 0], pick: 0, weapons: [{ t: 'dagger', m: 0, g: 0, e: 0, a: -1 }], eq: [0, 0], open: 1, stars: {}, diff: 1, mute: false, help: false });
+// 스테이지마다 새로 시작하는 것: 무기, 방어구, 광물
+const newRun = i => ({ weapons: [{ t: 'dagger', m: 0, g: 0, e: 0, a: -1 }], eq: [0, 0], armor: { helm: null, chest: null, boots: null }, ore: [20 + i * 3, 0, 0, 0, 0, 0, 0] });
+const newSave = () => ({ v: 3, gold: 0, bp: ['dagger', 'arrow'], pick: 0, mast: {}, tup: {}, open: 1, stars: {}, diff: 1, mute: false, help: false, ...newRun(0) }); // stars: 1 클리어, 2 안 쓰러짐, 4 제한 시간
 let S = newSave(), G = null;
 
 function cleanSave(o) { // 저장 데이터는 숫자 범위를 확인하고 받아들임
   const s = newSave(), int = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.floor(+v), a, b) : d;
   if (!o || typeof o !== 'object') return s;
-  s.ore = s.ore.map((_, i) => int(o.ore?.[i], 0, 999, 0)); s.pick = int(o.pick, 0, 6, 0);
-  const w = (Array.isArray(o.weapons) ? o.weapons : []).filter(x => x && Object.hasOwn(WEAPONS, x.t)).slice(0, 12)
-    .map(x => ({ t: String(x.t), m: int(x.m, 0, 6, 0), g: int(x.g, 0, 5, 0), e: int(x.e, 0, 10, 0), a: int(x.a, -1, 6, -1) }));
-  if (w.length) s.weapons = w;
-  s.eq = [int(o.eq?.[0], 0, s.weapons.length - 1, 0), int(o.eq?.[1], 0, s.weapons.length - 1, 0)];
-  s.gold = int(o.gold, 0, 999999, 0);
-  for (const k in ARMORS) { const x = o.armor?.[k]; if (x) s.armor[k] = { m: int(x.m, 0, 6, 0), g: int(x.g, 0, 5, 0) }; }
-  const bp = new Set(s.bp);
+  s.pick = int(o.pick, 0, 6, 0); s.gold = int(o.gold, 0, 999999, 0); const bp = new Set(s.bp), old = !(+o.v >= 3);
+  for (const k in WEAPONS) { const v = int(o.mast?.[k], 0, 99999, 0); if (v) s.mast[k] = v; }
+  for (const k in TOWERS) { const v = int(o.tup?.[k], 0, TUP.max, 0); if (v) s.tup[k] = v; }
   if (Array.isArray(o.bp)) o.bp.forEach(id => { if (typeof id === 'string' && bpInfo(id)) bp.add(id); });
-  else { s.weapons.forEach(w => { for (let m = 0; m <= w.m; m++) bp.add(w.t + '-' + m); }); for (const k in TOWERS) if (TOWERS[k].from <= int(o.open, 1, 10, 1)) bp.add(k); } // 예전 저장: 가진 것의 설계도를 지급
-  s.bp = [...bp];
+  if (old) { // 예전 저장: 티어별 설계도 → 종류별 한 장(더 낸 골드는 환불), 만든 무기 → 숙련도
+    const paid = {}; for (const id of new Set(Array.isArray(o.bp) ? o.bp : [])) { const [k, m] = String(id).split('-'), w = Object.hasOwn(WEAPONS, k); if (m !== undefined && (w || Object.hasOwn(ARMORS, k))) { bp.add(k); paid[k] = (paid[k] || 0) + (OLD_BP[w ? 'w' : 'a'][m] || 0); } }
+    for (const k in paid) s.gold = Math.min(999999, s.gold + Math.max(0, paid[k] - BP[k]));
+    for (const w of Array.isArray(o.weapons) ? o.weapons.slice(0, 12) : []) if (w && Object.hasOwn(WEAPONS, w.t)) { bp.add(w.t); s.mast[w.t] = Math.max(s.mast[w.t] || 0, MAST.need(int(w.m, 0, 6, 0))); if (!s.mast[w.t]) delete s.mast[w.t]; }
+    if (!Array.isArray(o.bp)) for (const k in TOWERS) if (TOWERS[k].from <= int(o.open, 1, 10, 1)) bp.add(k);
+  }
+  s.bp = [...Object.keys(BP), ...Object.keys(TOWERS)].filter(k => bp.has(k));
   s.open = int(o.open, 1, 10, 1); s.diff = int(o.diff, 0, 2, 1); s.mute = !!o.mute; s.help = !!o.help;
-  for (let i = 0; i < 10; i++) for (let d = 0; d < 3; d++) { const v = int(o.stars?.[i + '-' + d], 0, 3, 0); if (v) s.stars[i + '-' + d] = v; }
+  for (let i = 0; i < 10; i++) for (let d = 0; d < 3; d++) { const v = int(o.stars?.[i + '-' + d], 0, 7, 0); if (v) s.stars[i + '-' + d] = old ? [0, 1, 3, 7][Math.min(3, v)] : v; }
   return s;
 }
 
 // ───────── 골드, 설계도, 방어구
-function bpInfo(id) { // 'sword-3' 무기, 'helm-2' 방어구, 'ice' 타워
-  if (Object.hasOwn(TOWERS, id)) return { kind: 'tower', k: id, price: TOWERS[id].price };
-  const [k, m, x] = id.split('-'); if (x !== undefined || !/^[0-6]$/.test(m)) return null;
-  if (Object.hasOwn(WEAPONS, k)) return { kind: 'weapon', k, m: +m, price: BP_WEAPON[m] };
-  return Object.hasOwn(ARMORS, k) ? { kind: 'armor', k, m: +m, price: BP_ARMOR[m] } : null;
+function bpInfo(id) { // 'sword' 무기, 'helm' 방어구, 'ice' 타워
+  if (Object.hasOwn(TOWERS, id)) return { kind: 'tower', price: TOWERS[id].price };
+  return Object.hasOwn(BP, id) ? { kind: Object.hasOwn(WEAPONS, id) ? 'weapon' : 'armor', price: BP[id] } : null;
 }
+const mastLv = t => { let l = 0; while (l < MAST.max && (S.mast[t] || 0) >= MAST.need(l + 1)) l++; return l; };
+const towerUp = k => 1 + TUP.up * (S.tup[k] || 0);
+function buyTup(k) { const l = S.tup[k] || 0, c = TUP.cost(k, l); if (!hasBp(k) || l >= TUP.max || S.gold < c) return false; S.gold -= c; S.tup[k] = l + 1; return true; }
 const hasBp = id => S.bp.includes(id);
 function buyBp(id) { const b = bpInfo(id); if (!b || hasBp(id) || S.gold < b.price) return false; S.gold -= b.price; S.bp.push(id); return true; }
 const armorVal = (k, a = S.armor[k]) => a ? ARMORS[k].v[a.m] * (1 + (GRADES[a.g].m - 1) * 0.6) : 0;
@@ -58,7 +61,7 @@ function updateCoins(dt) {
 
 const weaponStat = w => {
   const b = WEAPONS[w.t], t = TIERS[w.m];
-  return { atk: b.atk * t.atk * GRADES[w.g].m * (1 + 0.1 * w.e), rate: b.rate * t.spd, range: b.range, arc: b.arc * Math.PI / 180, crit: b.crit + (hasTrait(w, 4) ? 0.15 : 0) };
+  return { atk: b.atk * t.atk * GRADES[w.g].m * (1 + 0.1 * w.e) * (1 + MAST.up * mastLv(w.t)), rate: b.rate * t.spd, range: b.range, arc: b.arc * Math.PI / 180, crit: b.crit + (hasTrait(w, 4) ? 0.15 : 0) };
 };
 const hasTrait = (w, i) => w.m === i || w.a === i;
 const weaponName = w => TIERS[w.m].n + ' ' + WEAPONS[w.t].n + (w.e ? ' +' + w.e : '');
@@ -84,6 +87,7 @@ function pathDist(paths, x, y) {
 }
 
 function startStage(i) {
+  Object.assign(S, newRun(i));
   const st = STAGES[i], paths = st.path.map(makePath), last = paths[0].pts[paths[0].pts.length - 1];
   const hp0 = maxHp(i);
   G = {
@@ -91,7 +95,7 @@ function startStage(i) {
     P: { x: 0, y: 0, vx: 0, vy: 0, hp: hp0, max: hp0, bonus: 0, face: 0, cd: 0, skill: 0, dash: 0, dashT: 0, inv: 0, dead: 0, swing: 0, mineT: 0, node: null, o2: 100, slot: 0, spin: 0, spinT: 0, hurt: 0, walk: 0 },
     in: { x: 0, y: 0, aim: 0, fire: false }, en: [], tw: [], nodes: [], respawn: [], shots: [], bad: [], zones: [], fx: [], pop: [], pickups: [], coins: [], pools: [], vents: [],
     pk: { atk: 1, rate: 1, crit: 0, mine: 1, yield: 1, tdmg: 1, trate: 1, trange: 1, move: 1, cd: 1, cost: 1 },
-    gimT: 12, storm: 0, lucky: 35, combo: 0, comboT: 0, best: 0, kills: 0, got: [0, 0, 0, 0, 0, 0, 0], gold: 0, over: false, paused: false, shake: 0,
+    gimT: 12, storm: 0, lucky: 35, combo: 0, comboT: 0, best: 0, kills: 0, got: [0, 0, 0, 0, 0, 0, 0], gold: 0, falls: 0, par: PAR(i), over: false, paused: false, shake: 0,
   };
   // 대장간은 기지에서 가까운 빈자리에
   let best = 1e9;
@@ -120,19 +124,26 @@ function freeSpot(min = 0, ok) {
   }
   return null;
 }
+// 지금 웨이브에 나오는 광물: 처음엔 나무와 돌, 뒤로 갈수록 이 스테이지의 가장 좋은 광물
+function oreNow() { const top = G.st.ore.length - 1, c = top * Math.min(1, (G.wave + 0.6) / (G.waves * 0.72)); return G.st.ore.map((_, t) => Math.exp(-((t - c) ** 2) / 1.3) + (t < c ? 0.16 : 0)); }
+function freshOre() { // 웨이브마다 멀리 있는 낮은 광맥 일부를 새 광맥으로 바꿈
+  const w = oreNow(), c = w.indexOf(Math.max(...w)), a = G.nodes.filter(n => !n.lucky && n.t < c && n.hp === n.max && dist(n, G.P) > 130).sort((x, y) => x.t - y.t).slice(0, 5);
+  for (const n of a) { n.dead = true; } G.nodes = G.nodes.filter(n => !n.dead); a.forEach(() => spawnNode());
+}
 function spawnNode(at, tier, lucky) {
   const p = at || freeSpot(); if (!p) return null;
-  let t = tier ?? pickWeighted(G.st.ore);
+  let t = tier ?? pickWeighted(oreNow());
   const hp = TIERS[t].hp * (lucky ? 1.3 : 1), n = { x: p.x, y: p.y, t, hp, max: hp, hit: 0, seed: rnd(100), lucky: lucky ? 16 : 0 };
   G.nodes.push(n); return n;
 }
 
 // ───────── 웨이브
-const mobHp = (i, w) => 38 * Math.pow(1.40, i) * (i === 8 ? 0.85 : 1) * (1 + 0.2 * (w - 1));
+const mobHp = (i, w) => HP.a(i) * Math.pow(HP.z(i) / HP.a(i), (w - 1) / (STAGES[i].waves - 1)) * (i === 8 ? 0.58 : 1);
+const earlyGold = () => goldOf(Math.max(0, G.next) * 0.5 * (1 + G.i * 0.2)); // 다음 웨이브를 일찍 부르면 받는 골드
 function startWave(early) {
   if (G.over || G.wave >= G.waves || G.queue.length) return false;
-  if (early && G.next > 1) { const n = Math.ceil(G.next * 0.35), t = pickWeighted(G.st.ore); gain(t, n, G.P.x, G.P.y - 40); hooks.toast('빠른 시작 보너스! ' + TIERS[t].n + ' +' + n); }
-  G.wave++;
+  if (early && G.next > 1) { const n = Math.ceil(G.next * 0.35), t = pickWeighted(oreNow()), q = earlyGold(); gain(t, n, G.P.x, G.P.y - 40); earn(q, G.P.x, G.P.y - 62); hooks.sfx('coin'); hooks.toast('일찍 부르기 보너스! 골드 +' + q + ', ' + TIERS[t].n + ' +' + n); }
+  G.wave++; freshOre();
   const w = G.wave, ms = G.st.mobs, avail = Math.min(ms.length, 1 + Math.floor(w * 0.75)), n = Math.round(6 + w * 1.7 + G.i * 0.6);
   for (let k = 0; k < n; k++) { let m = ms[Math.floor(rnd(avail))]; if (KINDS[m.k].core === 3 && rnd() < 0.45) m = ms[0]; G.queue.push(m); }
   if (w === G.waves) G.queue.splice(Math.floor(n / 2), 0, 'boss');
@@ -162,10 +173,11 @@ function hurt(e, dmg, o = {}) {
   if (o.pop !== false && G.pop.length < 60) G.pop.push({ x: e.x + rnd(-10, 10), y: e.y - e.r - 6, s: String(Math.round(dmg)), c: o.crit ? '#ffe14d' : o.me ? '#ffffff' : '#ffd9c2', t: 0.7, big: o.crit });
   if (e.hp <= 0) {
     e.dead = true; G.kills++; burst(e.x, e.y, e.m.c, e.boss ? 40 : 9);
-    if (o.me) { G.combo++; G.comboT = 3.5; G.best = Math.max(G.best, G.combo); }
+    if (o.me) { const t = curWeapon().t, l = mastLv(t); S.mast[t] = (S.mast[t] || 0) + (e.boss ? 15 : 1); if (mastLv(t) > l) { hooks.toast(WEAPONS[t].n + ' 숙련도 ' + (l + 1) + '단계! 공격력 +' + Math.round((l + 1) * MAST.up * 100) + '%'); hooks.sfx('perk'); }
+      G.combo++; G.comboT = 3.5; G.best = Math.max(G.best, G.combo); }
     hooks.sfx(e.boss ? 'boom' : 'kill');
     dropGold((1.7 + G.i * 0.5) * (e.boss ? 25 : e.k.core === 3 ? 2.5 : e.small ? 0.4 : 1) * (o.me ? 1.5 : 1), e.x, e.y, e.boss ? 14 : 1); // 직접 잡으면 1.5배
-    if (e.boss) gain(pickWeighted(G.st.ore), 12, e.x, e.y + 24);
+    if (e.boss) gain(pickWeighted(oreNow()), 12, e.x, e.y + 24);
     if (e.boss) G.shake = 0.6;
     if (e.k.split && !e.small) for (let j = 0; j < 2; j++) spawnMob(e.m, Math.max(0, e.d - j * 18), e.pi, 0.4);
   }
@@ -201,7 +213,7 @@ function gain(t, n, x, y) {
 function hurtPlayer(d) {
   const P = G.P; if (P.inv > 0 || P.dead > 0) return;
   const df = armorVal('chest'); P.hp -= d * G.D.dmg * 100 / (100 + df); P.hurt = 0.25; P.calm = 0; hooks.sfx('ouch'); G.shake = Math.max(G.shake, 0.15);
-  if (P.hp <= 0) { P.dead = 5; P.hp = 0; G.combo = 0; burst(P.x, P.y, '#ff5a36', 16); hooks.toast('쓰러졌다! 5초 뒤 부활'); }
+  if (P.hp <= 0) { P.dead = 5; P.hp = 0; G.falls++; G.combo = 0; burst(P.x, P.y, '#ff5a36', 16); hooks.toast('쓰러졌다! 5초 뒤 부활'); }
 }
 
 // ───────── 플레이어
@@ -283,11 +295,11 @@ const towerRange = t => TOWERS[t.k].range * (1 + t.m * 0.03) * G.pk.trange * (G.
 function updateTower(t, dt) {
   const T = TOWERS[t.k]; t.cd -= dt * (t.over > 0 ? 2 : 1); t.over = Math.max(0, t.over - dt); t.pop = Math.max(0, t.pop - dt); t.fire = Math.max(0, (t.fire || 0) - dt);
   if (t.stun > 0) { t.stun -= dt; t.tgt = null; return; }
-  if (t.k === 'drill') { if (t.cd <= 0) { t.cd = 1 / (T.rate * (1 + t.m * 0.22)); if (G.wave) { const w = G.st.ore.map((v, i) => i <= t.m + 1 ? v : 0); if (w.some(Boolean)) gain(pickWeighted(w), 1, t.x, t.y - 26); } } return; }
+  if (t.k === 'drill') { if (t.cd <= 0) { t.cd = 1 / (T.rate * (1 + t.m * 0.22) * towerUp('drill')); if (G.wave) { const w = oreNow().map((v, i) => i <= t.m + 1 ? v : 0); gain(pickWeighted(w), 1, t.x, t.y - 26); } } return; }
   const R = towerRange(t), ok = e => e && !e.dead && !(T.ground && e.k.fly) && dist(e, t) < R + e.r * 0.5;
   if (t.k !== 'laser' || !ok(t.tgt)) { let b = null, bp = -1; for (const e of G.en) if (ok(e)) { const p = e.d / G.paths[e.pi].len + (e.boss && t.k === 'laser' ? 1 : 0); if (p > bp) { bp = p; b = e; } } if (b !== t.tgt) t.heat = 0; t.tgt = b; }
   const e = t.tgt; if (!e) return; t.a = Math.atan2(e.y - t.y, e.x - t.x); if (t.k === 'laser') t.heat = Math.min(3, t.heat + dt); if (t.cd > 0) return;
-  t.cd = 1 / (T.rate * G.pk.trate); t.fire = 0.12; const dmg = T.dmg * TIERS[t.m].tw * G.pk.tdmg, c = TIERS[t.m].l;
+  t.cd = 1 / (T.rate * G.pk.trate); t.fire = 0.12; const dmg = T.dmg * TIERS[t.m].tw * G.pk.tdmg * towerUp(t.k), c = TIERS[t.m].l;
   if (t.k === 'zap') { G.fx.push({ k: 'bolt', x: t.x, y: t.y - 30, x2: e.x, y2: e.y, t: 0.18, T: 0.18, c }); hurt(e, dmg); chain(e, dmg * 0.8, 3); hooks.sfx('zap'); }
   else if (t.k === 'laser') hurt(e, dmg * (1 + t.heat), { pierce: true, pop: rnd() < 0.3 });
   else { G.shots.push({ k: t.k, x: t.x, y: t.y - 24, tgt: e, tx: e.x, ty: e.y, sp: t.k === 'cannon' ? 330 : 480, dmg, c, life: 3 }); hooks.sfx(t.k === 'cannon' ? 'cannon' : t.k === 'ice' ? 'ice' : 'shoot'); }
@@ -311,7 +323,7 @@ function updateShots(dt) {
 function updateEnemy(e, dt) {
   e.t += dt; e.hit = Math.max(0, e.hit - dt); e.slow = Math.max(0, e.slow - dt); e.atk -= dt;
   if (e.stun > 0) e.stun -= dt; else e.d += e.spd * (e.slow > 0 ? (e.boss ? 0.75 : 0.55) : 1) * (e.boss && e.hp < e.max / 2 ? 1.25 : 1) * dt;
-  place(e); const P = G.P, dmg = 8 + G.i * 2.6;
+  place(e); const P = G.P, dmg = 8 + G.i * 2.6 * (0.35 + 0.65 * G.wave / G.waves);
   if (P.dead <= 0 && dist(e, P) < e.r + 15 && e.atk <= 0) { e.atk = 0.9; hurtPlayer(dmg * (e.boss ? 2 : e.k.core === 3 ? 1.5 : 1)); }
   if (e.k.heal) { e.ab -= dt; if (e.ab <= 0) { e.ab = 2.5; G.fx.push({ k: 'ring', x: e.x, y: e.y, r: 95, t: 0.5, T: 0.5, c: '#7dffb0' }); for (const o of G.en) if (o !== e && !o.boss && dist(o, e) < 95) o.hp = Math.min(o.max, o.hp + o.max * 0.12); } }
   if (e.boss) { e.abT -= dt; if (e.abT <= 0 && e.d > 60) { e.abT = e.hp < e.max / 2 ? 3.4 : 5; bossAct(e, e.m.ab[e.ab++ % e.m.ab.length], dmg); } }
@@ -367,26 +379,29 @@ function update(dt) {
 function finish(win) {
   if (G.over) return; G.over = true; G.win = win; G.reward = null; for (const c of G.coins) earn(c.v); G.coins = [];
   if (win) {
-    G.stars = G.core >= 18 ? 3 : G.core >= 10 ? 2 : 1; const k = G.i + '-' + S.diff, first = !S.stars[k]; S.stars[k] = Math.max(S.stars[k] || 0, G.stars);
+    G.mask = 1 | (G.falls ? 0 : 2) | (G.t <= G.par ? 4 : 0); const k = G.i + '-' + S.diff, had = S.stars[k] || 0, fresh = G.mask & ~had, first = !had; S.stars[k] = had | G.mask; G.fresh = fresh;
     if (G.i + 2 > S.open) S.open = Math.min(10, G.i + 2);
-    const t = G.st.ore.length - 1, n = Math.round((first ? 20 : 8) * G.D.ore) + G.stars * 2; addOre(t, n); G.reward = [t, n]; earn(goldOf((first ? 40 : 10) + G.i * (first ? 25 : 8)));
+    G.reward = goldOf((first ? 40 : 10) + G.i * (first ? 25 : 8) + [2, 4].filter(b => fresh & b).length * (25 + G.i * 15)); earn(G.reward);
   }
   hooks.sfx(win ? 'win' : 'lose'); hooks.end(win);
 }
 
-// ───────── 대장간
-const canForge = (t, m, a) => hasBp(t + '-' + m) && S.gold >= FEE[m] && S.ore[m] >= WEAPONS[t].cost && (a < 0 || (a !== m && S.ore[a] >= 6)) && S.weapons.length < 12;
-function payForge(t, m, a) { S.gold -= FEE[m]; S.ore[m] -= WEAPONS[t].cost; if (a >= 0) S.ore[a] -= 6; }
+// ───────── 대장간: 나무부터 한 티어씩. 새 재료와 바로 아래 재료가 함께 필요
+const ownOf = k => Object.hasOwn(ARMORS, k) ? S.armor[k] : S.weapons.find(w => w.t === k) || null;
+const nextTier = k => { const o = ownOf(k); return o ? o.m + 1 : 0; };
+const needs = (k, m) => { const c = (WEAPONS[k] || ARMORS[k]).cost; return m ? [[m, c], [m - 1, Math.ceil(c * 0.35)]] : [[0, c]]; };
+const canMake = k => { const m = nextTier(k); return m <= 6 && hasBp(k) && S.gold >= FEE[m] && needs(k, m).every(([t, n]) => S.ore[t] >= n); };
+function payMake(k) { const m = nextTier(k); S.gold -= FEE[m]; for (const [t, n] of needs(k, m)) S.ore[t] -= n; }
 const gradeOf = score => { let g = 0; GRADES.forEach((x, i) => { if (score >= x.min) g = i; }); return g === 4 && rnd() < 0.15 ? 5 : g; };
-const canArmor = (k, m) => hasBp(k + '-' + m) && S.gold >= FEE[m] && S.ore[m] >= ARMORS[k].cost;
-function payArmor(k, m) { S.gold -= FEE[m]; S.ore[m] -= ARMORS[k].cost; }
-function wear(k, a) { const old = S.armor[k]; S.armor[k] = a; if (old) addOre(old.m, Math.floor(ARMORS[k].cost / 2)); refit(); } // 벗은 방어구는 재료 절반으로
-function finishForge(t, m, a, score) {
-  const g = gradeOf(score);
-  const w = { t, m, g, e: 0, a }; S.weapons.push(w); return w;
+function finishMake(k, score) { // 등급은 지금까지 중 가장 좋은 것을 유지
+  const g = gradeOf(score), o = ownOf(k);
+  if (o) { o.m++; o.g = Math.max(o.g, g); if (o.a === o.m) { o.a = -1; addOre(o.m, 6); } }
+  else if (Object.hasOwn(ARMORS, k)) S.armor[k] = { m: 0, g };
+  else { S.weapons.push({ t: k, m: 0, g, e: 0, a: -1 }); if (S.eq[0] === S.eq[1]) S.eq[G.P.slot] = S.weapons.length - 1; }
+  if (Object.hasOwn(ARMORS, k)) refit(); return g;
 }
+function addTrait(w, a) { if (a === w.m || a === w.a || S.ore[a] < 6) return false; S.ore[a] -= 6; w.a = a; return true; }
 const enhCost = w => 4 + w.e * 2;
 function enhance(w) { const c = enhCost(w); if (w.e >= 10 || S.ore[w.m] < c) return null; S.ore[w.m] -= c; const ok = rnd() < ENH[w.e]; if (ok) w.e++; return ok; }
-function scrap(i) { if (S.weapons.length <= 1 || S.eq.includes(i)) return false; const w = S.weapons[i]; addOre(w.m, Math.floor(WEAPONS[w.t].cost / 2)); S.weapons.splice(i, 1); S.eq = S.eq.map(e => e > i ? e - 1 : e); return true; }
 const pickCost = () => 12 + S.pick * 4;
 function upPick() { const t = S.pick + 1; if (t > 6 || S.ore[t] < pickCost()) return false; S.ore[t] -= pickCost(); S.pick = t; return true; }

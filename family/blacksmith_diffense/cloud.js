@@ -7,6 +7,7 @@ try { const o = JSON.parse(localStorage.getItem(CKEY)); if (o && typeof o.nick =
 
 // 기기 설정(소리, 난이도 선택, 도움말)은 빼고 기록만 비교
 const canon = o => { const s = cleanSave(o); s.mute = s.help = false; s.diff = 1; return JSON.stringify(s); };
+if (C) try { C.last = canon(JSON.parse(C.last)); if (C.sent) C.sent = C.sent.map(x => canon(JSON.parse(x))); } catch { /* 처음부터 비교 */ } // 게임 규칙이 바뀌어도 같은 기준으로 비교
 const cKeep = () => { try { if (C) localStorage.setItem(CKEY, JSON.stringify(C)); else localStorage.removeItem(CKEY); } catch { /* 저장이 막힌 브라우저 */ } };
 const cDirty = () => !!C && canon(S) !== C.last;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -52,7 +53,7 @@ function cloudHome() { // 첫 화면에 돌아올 때
   cShow(cState); if (!cConf) { push(); return; }
   if (cDirty()) askConf(); else { const r = cConf; cConf = null; adopt(r); }
 }
-const sum = (o, when) => { const s = cleanSave(o); return `<p>열린 스테이지 ${s.open}개, 별 ${Object.values(s.stars).reduce((a, b) => a + b, 0)}개</p><p>골드 ${s.gold}, 무기 ${s.weapons.length}개, 설계도 ${s.bp.length}장</p>${when ? `<p class="note">${new Date(when).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })} 저장</p>` : ''}`; };
+const sum = (o, when) => { const s = cleanSave(o); return `<p>열린 스테이지 ${s.open}개, 별 ${Object.values(s.stars).reduce((a, b) => a + [1, 2, 4].filter(x => b & x).length, 0)}개</p><p>골드 ${s.gold}, 설계도 ${s.bp.length}장, 숙련도 ${Object.values(s.mast).reduce((a, b) => a + b, 0)}</p>${when ? `<p class="note">${new Date(when).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })} 저장</p>` : ''}`; };
 function askConf() {
   const r = cConf; if (!r) return;
   modal(`<h2>어느 기록으로 이어 할까요?</h2><p class="note">이 기기와 서버의 기록이 서로 달라요. 고르지 않은 기록은 덮어써져요.</p><div class="cmp"><div><h3>이 기기</h3>${sum(S)}<button id="cMine">이 기기 기록으로</button></div><div><h3>서버</h3>${sum(r.data, r.at)}<button class="go" id="cSrv">서버 기록으로</button></div></div>`, true);
